@@ -1,0 +1,10 @@
+Labor ID,Labor Description,Category,Book Hours,Labor Rate,Canned,Notes
+LB1,Oil & filter change,Maintenance,0.5,$120.00,Yes,
+LB2,Brake pad replacement (axle),Brakes,1.5,$120.00,Yes,
+LB3,Rotor resurface,Brakes,0.8,$135.00,Yes,
+LB4,Diagnostic time,Electrical,1,$150.00,Yes,
+LB5,AC evac & recharge,HVAC,1.2,$140.00,Yes,
+LB6,4-wheel alignment,Tires,1,$110.00,Yes,
+LB7,Timing belt R&R,Engine,4.5 hrs,$135.00,Yes,
+LB8,Battery R&R,Electrical,0.3,$120.00,Yes,
+LB9,Mount & balance 4 tires,Tires,1.0,abc,Yes,Bad rate on purpose

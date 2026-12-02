@@ -1,0 +1,9 @@
+Payment ID,RO #,Payment Date,Amount,Payment Method,Card Number,Check #,Memo
+P-1,10001,01/05/2024,$108.73,Visa,************4242,,Paid in full (invoice also has Amount Paid)
+P-2,10002,01/12/2024,$200.00,Cash,,,Deposit at drop-off
+P-3,10002,01/14/2024,$150.00,Check,,4471,
+P-4,10004,02/10/2024,"$1,234.50",Zelle,,,
+P-5,E-2001,02/02/2024,$300.00,MasterCard,5555,,Paying an estimate converts it
+P-6,10007,03/01/2024,$168.40,Debit Card,,,
+P-7,99999,03/02/2024,$50.00,Cash,,,Unknown invoice
+P-8,10003,03/03/2024,$0.00,Cash,,,Zero amount

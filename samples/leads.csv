@@ -1,0 +1,7 @@
+Lead ID,Name,Email,Phone,Vehicle,Service Requested,Lead Source,Notes,Stage,Tags,Date
+L-1,Peter Parker,peter.parker@example.com,(555) 300-1111,2014 Subaru Outback,"Oil change, tire rotation",Website,Wants Saturday,,web,03/14/2024
+L-2,"Smith, John",john.smith0@example.com,,2015 Honda Civic,Brake noise,Phone,Existing customer,New Leads,,2024-03-15
+L-3,Wanda Max,,555 300 3333,,Check engine light,Google Ads,,,"ppc, urgent",3/16/24
+L-4,,noname@example.com,,,AC recharge,,Missing name,,,
+L-5,Tony Stark,tony@stark-sample.test,(555) 300-5555,2021 Audi R8,Detailing,Referral,,Nonexistent Stage,,2024-04-01
+L-6,Bruce Banner,bruce@example,,,Alignment,Walk-in,Bad email,,,2024-04-02

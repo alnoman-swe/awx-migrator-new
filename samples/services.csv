@@ -1,0 +1,11 @@
+Service ID,Canned Service,Category,Description,Active
+S1,Oil Change,Maintenance,Synthetic blend oil and filter,Yes
+S2,Brake Job,Brakes,"Pads, rotors inspection",Yes
+S3,Tire Rotation,Tires,,Yes
+S4,Diagnostics,Electrical,Scan + 1hr diag,No
+S5,AC Recharge,HVAC,R-134a evac and recharge,Yes
+S6,Alignment,Tires,4-wheel alignment,Yes
+S7,Timing Belt,Engine,"Belt, tensioner, water pump",Yes
+S8,Battery Replacement,Electrical,,No
+S9,oil change,Maintenance,Duplicate (case) of Oil Change,Yes
+S10,X,Misc,Name too short,Yes

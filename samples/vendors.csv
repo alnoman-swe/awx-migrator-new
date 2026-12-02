@@ -1,0 +1,7 @@
+Vendor ID,Vendor Name,Contact,Phone,Email,Website,Address,City,State,Zip,Notes
+V-01,NAPA Auto Parts,Gary Holt,(555) 201-3300,orders@napa-sample.test,napaonline.com,12 Industrial Way,Springfield,IL,62701,Net 30
+V-02,O'Reilly Auto Parts,Dana Price,555.201.4400,,,88 Route 4,Springfield,IL,62702,
+V-03,WorldPac,,1-555-201-5500,sales@worldpac,worldpac.com,,Newark,CA,94560,Bad email on purpose
+V-04,Advance Auto,Rick,5552016600,rick@advance-sample.test,,400 Main St,Decatur,IL,62521,
+V-05,Tire Rack,,,fleet@tirerack-sample.test,tirerack.com,,South Bend,IN,46601,Tires only
+V-06,"  napa auto parts ",Dup row,,,,,,,,Duplicate of V-01

@@ -1,0 +1,19 @@
+RO #,Type,Customer ID,Vehicle ID,RO Date,Status,Job,Labor Description,Hours,Rate,Part,Qty,Part Cost,Part Price,Vendor,Tax,Total,Amount Paid,Notes
+10001,Invoice,C1001,VH501,01/05/2024,Paid,Oil Change,Oil & filter change,0.5,$120.00,,,,,,$3.75,,$108.73,
+10001,Invoice,C1001,VH501,,,Oil Change,,,,5W-30 Synthetic Oil 5qt,1,$18.50,$34.99,NAPA Auto Parts,,,,
+10001,Invoice,C1001,VH501,,,Oil Change,,,,Oil Filter,1,$4.25,$9.99,NAPA Auto Parts,,,,
+10002,Invoice,C1002,VH502,2024-01-12,Partially Paid,Brake Job,Brake pad replacement (axle),1.5,$120.00,,,,,,$12.30,,,
+10002,Invoice,C1002,VH502,,,Brake Job,,,,Ceramic Brake Pads (Front),1,$32.00,$69.95,WorldPac,,,,
+10002,Invoice,C1002,VH502,,,Brake Job,,,,Brake Rotor 280mm,2,$41.00,$89.00,WorldPac,,,,
+10003,Invoice,C1003,VH503,1/20/2024,Unpaid,Diagnostics,Diagnostic time,1,$150.00,,,,,,,,,
+E-2001,Estimate,C1004,VH504,2024-02-01,,Timing Belt,Timing belt R&R,4.5,$135.00,,,,,,$22.50,,,
+E-2001,Estimate,C1004,VH504,,,Timing Belt,,,,Timing Belt Kit w/ Water Pump,1,$145.00,$289.99,Advance Auto,,,,
+E-2002,Quote,C1005,,2024-02-03,,AC Recharge,AC evac & recharge,1.2,$140.00,,,,,,,,,
+E-2002,Quote,C1005,,,,AC Recharge,,,,R-134a Refrigerant 12oz,2,$7.50,$19.99,O'Reilly Auto Parts,,,,
+10004,Invoice,C1006,VH506,2024-02-10,Paid,Battery Replacement,Battery R&R,0.3,$120.00,,,,,,,"$1,234.50",,
+10004,Invoice,C1006,VH506,,,Battery Replacement,,,,Battery Group H6 AGM,1,$129.00,$219.00,Brand New Supplier,,,,
+10004,Invoice,C1006,VH506,,,Alignment,4-wheel alignment,1,$110.00,,,,,,,,,
+10005,Invoice,C1007,VH507,2024-02-15,Unpaid,Engine Swap,Engine R&R,20,$150.00,,,,,,,"$1,250,000.00",,Total exceeds DB limit
+10006,Invoice,C9999,,2024-02-20,Unpaid,Tire Rotation,Rotate tires,0.5,$100.00,,,,,,,,,Unknown customer
+10007,Invoice,C1008,VH508,2024-03-01,Paid,Tire Rotation,Rotate tires,0.5,$100.00,,,,,,$8.40,,,
+10007,Invoice,C1008,VH508,,,Alignment,4-wheel alignment,1,$110.00,,,,,,,,,
