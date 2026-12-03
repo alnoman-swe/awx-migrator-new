@@ -34,7 +34,7 @@ It is a Next.js 16 app (web UI + JSON API) plus a CLI (`scripts/migrate.ts`) tha
 
 ```sh
 npm install
-npm run schema:sync        # copies ../awx-platform/prisma/schema.prisma (PLATFORM_DIR=... to override) + prisma generate
+npm run schema:sync        # schema from GitHub PLATFORM_REPO @ PLATFORM_BRANCH (default main) + generate; also runs before `npm run dev`
 cp .env.example .env       # or create .env, see below
 npm run testdb:up          # optional: throwaway Docker Postgres on :55432 with company 1 seeded
 npm run dev                # http://localhost:3100  (user: admin, password: MIGRATOR_PASSWORD)
@@ -171,7 +171,7 @@ Sample data is sent to Anthropic only when you click those buttons.
   / delete them first.
 - **"Another … import is already running"** – one commit per entity and company at a time.
 - **Transaction timed out** – lower `--batch`.
-- **Schema drift** – the dashboard compares the local schema hash with `../awx-platform`; rerun
+- **Schema drift** – the dashboard compares the local schema hash with the platform repo's main on GitHub; rerun
   `npm run schema:sync`.
 - Large files: big client/lead files spend most of their time on duplicate lookups (email/phone scans
   per row); 20,000 new clients commit in about 3 minutes against the local DB, a dry run in ~30 s.

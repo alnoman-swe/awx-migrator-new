@@ -71,4 +71,4 @@ export function reachable(s: ImportState): number {
 export const fmt = (n: number) => n.toLocaleString();
 export const nRows = (n: number) => `${fmt(n)} ${n === 1 ? "row" : "rows"}`;
 
-export const DbTargetContext = createContext<ReactNode>(null);
+export const DbTargetContext = createContext<{ node: ReactNode; local: boolean }>({ node: null, local: false });

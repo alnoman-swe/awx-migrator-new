@@ -10,10 +10,15 @@ function target() {
   }
 }
 
+export function isLocalDb() {
+  const t = target();
+  return !!t && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(t.host);
+}
+
 export function DbTarget() {
   const t = target();
   if (!t) return <Badge tone="danger">DATABASE_URL not set</Badge>;
-  const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(t.host);
+  const local = isLocalDb();
   return (
     <div className="flex items-center gap-2" title="Target database (from DATABASE_URL)">
       <Database className="size-3.5 text-muted" aria-hidden />

@@ -1,7 +1,7 @@
 # awx-migrator build spec
 
 Internal Next.js 16 app that bulk-imports legacy shop data (CSV/XLSX) into the Autoworx Postgres DB
-(schema: `prisma/schema.prisma`, copied from `../awx-platform` by `yarn schema:sync`; never edit it).
+(schema: `prisma/schema.prisma`, fetched from the platform repo's `main` on GitHub by `npm run schema:sync`; never edit it).
 The contract is `src/lib/types.ts` — code against it; change it only if truly required and say so.
 
 ## Hard rules

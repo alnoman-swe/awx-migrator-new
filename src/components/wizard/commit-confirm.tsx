@@ -40,9 +40,10 @@ export function CommitConfirm({
   strategy: DuplicateStrategy;
   policy: ErrorPolicy;
 }) {
-  const db = useContext(DbTargetContext);
+  const { node: db, local } = useContext(DbTargetContext);
   const [typed, setTyped] = useState("");
-  const ok = typed.trim().toLowerCase() === entity;
+  // Typing the entity name guards real databases; the local test DB only needs the click.
+  const ok = local || typed.trim().toLowerCase() === entity;
 
   const items: [string, ReactNode][] = [
     ["Company", <strong key="c" className="text-fg">{company}</strong>],
@@ -81,12 +82,12 @@ export function CommitConfirm({
       <p className="mt-3 text-xs leading-5 text-muted">
         Each batch commits on its own. Every created or changed record is journaled, so the whole run can be rolled back from its run page.
       </p>
-      <label className="mt-3 block space-y-1">
+      {!local && <label className="mt-3 block space-y-1">
         <span className="text-xs">
           Type <code className="rounded bg-surface-2 px-1 font-mono">{entity}</code> to confirm
         </span>
         <Input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ok && onConfirm()} aria-label="Confirmation" />
-      </label>
+      </label>}
     </Dialog>
   );
 }

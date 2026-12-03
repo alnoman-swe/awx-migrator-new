@@ -98,7 +98,7 @@ export function MappingStep() {
                 <Button size="sm" icon={<Wand2 />} onClick={() => s.setMappings(autoMap(s.headers, meta.fields, s.raw.slice(0, 20)), { fields: [], notes: [] })}>
                   Auto-map
                 </Button>
-                <Button size="sm" variant="primary" icon={<Sparkles />} loading={aiBusy} onClick={mapWithClaude} disabled={!ai}
+                <Button size="sm" variant={ai ? "primary" : undefined} icon={<Sparkles />} loading={aiBusy} onClick={mapWithClaude} disabled={!ai}
                   title={ai ? "Send the headers and 8 sample rows to Claude for a suggested mapping. You review every change." : AI_OFF_HINT}>
                   {ai ? "Map with Claude" : "Map with Claude (off)"}
                 </Button>

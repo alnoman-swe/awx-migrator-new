@@ -1,10 +1,12 @@
 "use client";
 
 import clsx from "clsx";
-import { BookOpen, DatabaseZap, History, LayoutGrid } from "lucide-react";
+import { Activity, BookOpen, Check, History, LayoutGrid, Layers } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useRuns } from "@/components/runs/use-runs";
+import { useCompany } from "./company-store";
 import { ENTITY_META } from "@/lib/entities/meta";
 import { orderEntities } from "./order";
 
@@ -24,8 +26,10 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={clsx(
-        "flex h-7 items-center gap-2 rounded-md px-2 text-[13px] transition-colors focus-ring [&_svg]:size-3.5",
-        active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2/60 hover:text-fg",
+        "flex h-10 items-center gap-3 border-l-2 px-3 text-sm transition-colors focus-ring [&_svg]:size-[18px]",
+        active
+          ? "border-accent bg-sidebar-2 font-medium text-white"
+          : "border-transparent text-white/65 hover:bg-sidebar-2/60 hover:text-white",
       )}
     >
       {children}
@@ -35,18 +39,31 @@ function NavLink({
 
 export function Sidebar() {
   const path = usePathname();
+  const { runs, reload } = useRuns();
+  const { companyId } = useCompany();
+  useEffect(() => void reload(), [path, reload]);
+  // Same rule as the dashboard: an entity is done when its latest run for this company completed.
+  const done = new Set(
+    entities.filter((e) => runs?.find((r) => r.entity === e.key && r.companyId === companyId)?.status === "completed").map((e) => e.key),
+  );
   return (
-    <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-surface md:flex">
-      <Link href="/" className="flex h-12 items-center gap-2 border-b border-line px-4 focus-ring">
-        <span className="grid size-6 place-items-center rounded-md bg-accent text-accent-fg">
-          <DatabaseZap className="size-3.5" />
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-sidebar text-white md:flex">
+      <Link href="/" className="flex items-center gap-3 px-6 py-7 focus-ring">
+        <span className="grid size-10 shrink-0 place-items-center bg-accent text-accent-fg">
+          <Activity className="size-5" />
         </span>
-        <span className="text-[13px] font-semibold tracking-tight">Autoworx Migrator</span>
+        <span className="min-w-0">
+          <span className="block text-lg font-bold leading-tight tracking-tight">Autoworx</span>
+          <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-white/60">Migration engine</span>
+        </span>
       </Link>
-      <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-2 py-3">
+      <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-2 pb-4">
         <div className="space-y-0.5">
           <NavLink href="/" active={path === "/"}>
             <LayoutGrid /> Dashboard
+          </NavLink>
+          <NavLink href="/bulk" active={path === "/bulk"}>
+            <Layers /> Bulk import (sheet / files)
           </NavLink>
           <NavLink href="/runs" active={path.startsWith("/runs")}>
             <History /> Run history
@@ -56,9 +73,9 @@ export function Sidebar() {
           </NavLink>
         </div>
         <div>
-          <p className="px-2 pb-1.5 text-xs font-medium text-faint">Import, in order</p>
+          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Import, in order</p>
           <ol className="relative space-y-0.5">
-            <span aria-hidden className="absolute bottom-3 left-[17px] top-3 w-px bg-line" />
+            <span aria-hidden className="absolute bottom-4 left-[22px] top-4 w-px bg-white/15" />
             {entities.map((e) => {
               const active = path === `/import/${e.key}`;
               return (
@@ -69,10 +86,12 @@ export function Sidebar() {
                         "relative z-10 grid size-[18px] place-items-center rounded-full border font-mono text-[10px] tnum",
                         active
                           ? "border-accent bg-accent text-accent-fg"
-                          : "border-line-strong bg-surface text-muted",
+                          : done.has(e.key)
+                            ? "border-accent/70 bg-sidebar text-accent"
+                            : "border-white/25 bg-sidebar text-white/60",
                       )}
                     >
-                      {e.step}
+                      {done.has(e.key) && !active ? <Check className="!size-2.5" strokeWidth={3} aria-label="imported" /> : e.step}
                     </span>
                     {e.label}
                   </NavLink>

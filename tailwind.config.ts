@@ -18,6 +18,8 @@ export default {
         faint: token("faint"),
         accent: token("accent"),
         "accent-fg": token("accent-fg"),
+        sidebar: token("sidebar"),
+        "sidebar-2": token("sidebar-2"),
         success: token("success"),
         warning: token("warning"),
         danger: token("danger"),
@@ -27,6 +29,7 @@ export default {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
+      borderRadius: { DEFAULT: "2px", md: "3px", lg: "4px", xl: "6px" },
       boxShadow: {
         overlay: "0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.22)",
       },

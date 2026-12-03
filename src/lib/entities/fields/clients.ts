@@ -75,7 +75,7 @@ export const clientsFields: FieldDef[] = [
     label: "Fleet account",
     type: "boolean",
     description: "Fleet customer; creates the Fleet record like the platform.",
-    aliases: ["fleet", "is fleet", "fleet account", "fleet customer", "commercial"],
+    aliases: ["fleet", "is fleet", "fleet account", "fleet customer", "commercial", "customer type"],
   },
   { key: "notes", label: "Notes", type: "text", description: "Free-form notes.", aliases: ["notes", "note", "comments", "memo", "customer notes", "remarks"] },
   {

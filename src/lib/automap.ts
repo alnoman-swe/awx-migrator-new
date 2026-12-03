@@ -1,4 +1,4 @@
-import { parseDate, parseNumber } from "./transform";
+import { parseBool, parseDate, parseNumber } from "./transform";
 import type { ColumnMapping, FieldDef, FieldType, RawRow, TransformId } from "./types";
 
 const THRESHOLD = 0.55;
@@ -70,7 +70,7 @@ export function scoreHeader(header: string, f: FieldDef): number {
   return best;
 }
 
-function fitsSample(type: FieldType, values: string[]): number {
+export function fitsSample(type: FieldType, values: string[]): number {
   const vals = values.map((v) => v?.trim()).filter(Boolean);
   if (!vals.length) return 1;
   const ok = (fn: (v: string) => boolean) => vals.filter(fn).length / vals.length;
@@ -84,6 +84,8 @@ function fitsSample(type: FieldType, values: string[]): number {
       return ok((v) => v.includes("@")) >= 0.5 ? 1 : 0.6;
     case "phone":
       return ok((v) => v.replace(/\D/g, "").length >= 7) >= 0.5 ? 1 : 0.6;
+    case "boolean":
+      return ok((v) => parseBool(v) !== null) >= 0.5 ? 1 : 0.6;
     default:
       return 1;
   }

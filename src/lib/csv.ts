@@ -38,6 +38,16 @@ export function parseCsvText(text: string, delimiter?: string): ParsedFile {
   return tableToRows(res.data);
 }
 
+/** Every non-empty sheet of a workbook (XLSX/XLS) as headers + rows. */
+export async function readWorkbook(data: ArrayBuffer): Promise<{ name: string; headers: string[]; rows: RawRow[] }[]> {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(data, { type: "array", cellDates: true });
+  return wb.SheetNames.map((name) => {
+    const table = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[name], { header: 1, raw: false, defval: "", dateNF: "yyyy-mm-dd", blankrows: false });
+    return { name, ...tableToRows(table) };
+  }).filter((t) => t.rows.length > 0);
+}
+
 export async function parseFile(file: File, sheet?: string): Promise<ParsedFile> {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   if (ext === "xlsx" || ext === "xls" || ext === "xlsm") {

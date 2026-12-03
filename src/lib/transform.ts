@@ -65,8 +65,8 @@ export function parseDate(v: string): string | null {
   return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
 }
 
-const TRUE = new Set(["yes", "y", "1", "true", "t", "x", "on", "✓"]);
-const FALSE = new Set(["no", "n", "0", "false", "f", "off", ""]);
+const TRUE = new Set(["yes", "y", "1", "true", "t", "x", "on", "✓", "fleet"]);
+const FALSE = new Set(["no", "n", "0", "false", "f", "off", "", "retail"]);
 
 export function parseBool(v: string): boolean | null {
   const s = v.trim().toLowerCase();

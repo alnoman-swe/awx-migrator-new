@@ -3,6 +3,8 @@
 import clsx from "clsx";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { buttonClass } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { groupByTier, orderEntities, type OrderedEntity } from "@/components/shell/order";
 import type { RunSummary } from "@/lib/api-client";
 import { ENTITY_META } from "@/lib/entities/meta";
@@ -60,7 +62,28 @@ export function MigrationRoute({ runs, companyId }: { runs: RunSummary[] | null;
 
   const nextKey = runs ? ordered.find((e) => lastFor(e.key)?.status !== "completed")?.key : undefined;
 
+  const done = ordered.filter((e) => lastFor(e.key)?.status === "completed").length;
+  const next = ordered.find((e) => e.key === nextKey);
+
   return (
+    <>
+    {runs && (
+      <div className="mb-5 flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface p-4">
+        <div className="min-w-56 flex-1 space-y-1.5">
+          <p className="text-[13px] font-medium tnum">
+            {done === ordered.length ? "All entities imported" : `${done} of ${ordered.length} entities imported`}
+            {companyId === null && <span className="font-normal text-faint"> (pick a company to see its progress)</span>}
+          </p>
+          <Progress value={done} max={ordered.length} label="Migration progress" />
+        </div>
+        {next && (
+          <Link href={`/import/${next.key}`} className={buttonClass("primary")}>
+            {done ? "Continue" : "Start"}: {next.label}
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </Link>
+        )}
+      </div>
+    )}
     <ol className="grid gap-x-3 gap-y-5 sm:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
       {tiers.map((group, t) => (
         <li key={t} className="min-w-0">
@@ -78,5 +101,6 @@ export function MigrationRoute({ runs, companyId }: { runs: RunSummary[] | null;
         </li>
       ))}
     </ol>
+    </>
   );
 }

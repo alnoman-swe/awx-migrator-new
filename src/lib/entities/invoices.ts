@@ -1,4 +1,7 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+
+// taxLabor only exists on some platform schema versions; write it only when the column is there.
+const HAS_TAX_LABOR = "taxLabor" in Prisma.InvoiceScalarFieldEnum;
 import { groupRows } from "@/lib/engine/batches";
 import { RowError, type EntityDef, type ImportContext, type IndexedRow, type RowResult } from "@/lib/types";
 import { invoicesFields, invoicesInfo, invoicesValidateRow, normalizeInvoiceType } from "./fields/invoices";
@@ -55,7 +58,7 @@ async function createInvoice(ctx: ImportContext, head: IndexedRow, lines: Invoic
       subtotal: money.subtotal,
       discount: money.discount,
       tax: money.tax,
-      taxLabor: money.taxLabor,
+      ...(HAS_TAX_LABOR ? { taxLabor: money.taxLabor } : {}),
       grandTotal: money.grandTotal,
       deposit: money.deposit,
       totalPayment: money.totalPayment,

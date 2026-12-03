@@ -1,7 +1,7 @@
 "use client";
 
 import { FlaskConical, RefreshCw } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -47,6 +47,13 @@ export function DryRunStep() {
     });
   }
 
+  // A dry run writes nothing, so start it as soon as it is missing or out of date (entering the step, changing strategy).
+  const needsRun = companyId !== null && rows.length > 0 && (!s.dryRun || stale);
+  useEffect(() => {
+    if (needsRun) run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsRun, s.version, companyId]);
+
   const result = state.running ? null : s.dryRun;
   const blocked =
     companyId === null ? "Pick a target company in the top bar" : !s.dryRun ? "Run a dry run first" : stale ? "Data or settings changed since the dry run. Run it again." : null;
@@ -77,7 +84,7 @@ export function DryRunStep() {
             />
             {idx.errorRows.size > 0 && (
               <p className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning">
-                {nRows(idx.errorRows.size)} still fail validation and will be reported as errors. Fix them in Review, or exclude them.
+                {nRows(idx.errorRows.size)} {idx.errorRows.size === 1 ? "fails" : "fail"} validation and will be reported as errors. Fix them in Review, or exclude them.
               </p>
             )}
             {state.running && (

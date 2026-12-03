@@ -15,7 +15,7 @@ import { ReviewStep } from "./review-step";
 import { DryRunStep } from "./dry-run-step";
 import { CommitStep } from "./commit-step";
 
-export function ImportWizard({ entity, dbTarget }: { entity: EntityKey; dbTarget?: React.ReactNode }) {
+export function ImportWizard({ entity, dbTarget }: { entity: EntityKey; dbTarget?: { node: React.ReactNode; local: boolean } }) {
   const [ready, setReady] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const load = useImport((s) => s.load);
@@ -30,7 +30,7 @@ export function ImportWizard({ entity, dbTarget }: { entity: EntityKey; dbTarget
   }, [entity, load]);
 
   if (!ready || !loaded) return <div className="h-40" aria-busy />;
-  return <DbTargetContext.Provider value={dbTarget}><Body step={step} fileName={fileName} onReset={() => setConfirmReset(true)}>
+  return <DbTargetContext.Provider value={dbTarget ?? { node: null, local: false }}><Body step={step} fileName={fileName} onReset={() => setConfirmReset(true)}>
     <Dialog
       open={confirmReset}
       onClose={() => setConfirmReset(false)}

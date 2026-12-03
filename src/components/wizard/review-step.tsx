@@ -122,6 +122,10 @@ export function ReviewStep() {
                 <Button size="sm" icon={<RotateCcw />} disabled={!scope.length} onClick={() => { s.setExcluded(scope, false); setSelected(new Set()); }}>
                   Include {selected.size ? "selected" : "all"}
                 </Button>
+              ) : !selected.size && idx.errorRows.size > 0 ? (
+                <Button size="sm" icon={<Ban />} onClick={() => s.setExcluded([...idx.errorRows], true)} title="Leave every row that still has errors out of this import. Undo from the Excluded tab.">
+                  Exclude {fmt(idx.errorRows.size)} error {idx.errorRows.size === 1 ? "row" : "rows"}
+                </Button>
               ) : (
                 <Button size="sm" icon={<Ban />} disabled={!selected.size} onClick={() => { s.setExcluded([...selected], true); setSelected(new Set()); }}>
                   Exclude selected

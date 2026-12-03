@@ -15,10 +15,10 @@ export function Stat({
 }) {
   return (
     <div className={clsx("min-w-0", className)}>
-      <div className="text-xs text-muted">{label}</div>
+      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{label}</div>
       <div
         className={clsx(
-          "mt-0.5 font-mono text-lg font-medium tabular-nums",
+          "mt-1 font-mono text-xl font-medium tabular-nums",
           tone === "neutral" ? "text-fg" : toneText[tone],
         )}
       >
