@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { Building2, Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useBulk } from "@/components/bulk/bulk-store";
 import { useCompany, useCompanyStore } from "./company-store";
 import { useMeta } from "./use-meta";
 
@@ -10,6 +11,7 @@ export function CompanySwitcher() {
   const { meta, error } = useMeta();
   const { companyId, setCompanyId } = useCompany();
   const [open, setOpen] = useState(false);
+  const busy = useBulk((s) => s.busy); // never switch target company mid-import
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -64,7 +66,8 @@ export function CompanySwitcher() {
         aria-label="Target company"
         aria-haspopup="listbox"
         aria-expanded={open}
-        disabled={!meta}
+        disabled={!meta || busy}
+        title={busy ? "Locked while an import or dry run is running" : undefined}
         onClick={() => setOpen((o) => !o)}
         className="flex h-8 w-56 items-center justify-between gap-2 rounded-md border border-line bg-surface px-2.5 text-[13px] text-fg shadow-sm transition-colors focus-ring disabled:opacity-50"
       >

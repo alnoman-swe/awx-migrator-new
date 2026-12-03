@@ -18,7 +18,10 @@ export async function findClientId(ctx: ImportContext, ref: ClientRef): Promise<
   const legacy = str(ref.legacyId);
   if (legacy) {
     const id = ctx.idMap.get("clients", legacy);
-    if (id !== undefined) return Number(id);
+    // Never trust the id map alone: the id must belong to this company.
+    if (id !== undefined && (await ctx.tx.client.findFirst({ where: { id: Number(id), companyId: ctx.companyId }, select: { id: true } }))) {
+      return Number(id);
+    }
   }
   const email = str(ref.email);
   if (email) {
@@ -89,7 +92,9 @@ export async function resolveVehicle(
   const legacy = str(ref.legacyId);
   if (legacy) {
     const id = ctx.idMap.get("vehicles", legacy);
-    if (id !== undefined) return Number(id);
+    if (id !== undefined && (await ctx.tx.vehicle.findFirst({ where: { id: Number(id), companyId: ctx.companyId }, select: { id: true } }))) {
+      return Number(id);
+    }
   }
   const vin = str(ref.vin).toUpperCase();
   if (vin) {
@@ -121,12 +126,10 @@ export async function resolveInvoice(
   const legacy = str(ref.legacyId);
   if (!legacy) throw new RowError(index, "Invoice reference is required", field);
   const mapped = ctx.idMap.get("invoices", legacy);
-  if (mapped !== undefined) return String(mapped);
-  const inv = await ctx.tx.invoice.findFirst({
-    where: { companyId: ctx.companyId, id: legacy },
-    select: { id: true },
-  });
-  if (inv) return inv.id;
+  for (const id of mapped === undefined ? [legacy] : [String(mapped), legacy]) {
+    const inv = await ctx.tx.invoice.findFirst({ where: { companyId: ctx.companyId, id }, select: { id: true } });
+    if (inv) return inv.id;
+  }
   throw new RowError(index, `No invoice found for ${legacy}. Import invoices first.`, field);
 }
 

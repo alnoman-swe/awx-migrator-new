@@ -50,6 +50,8 @@ interface BulkState {
   imported: EntityKey[];
   messages: Msg[];
   busy: boolean;
+  /** Company the current results belong to; approval is only valid for this company. */
+  runCompany: number | null;
   say(text: string, role?: Msg["role"], tone?: Msg["tone"]): void;
   addTabs(tabs: Tab[], source: string): void;
   setEntity(id: string, entity: EntityKey | null): void;
@@ -71,6 +73,7 @@ export const useBulk = create<BulkState>()((set, get) => ({
   steps: [],
   runs: {},
   imported: [],
+  runCompany: null,
   messages: [{ role: "migrator", text: "Paste a Google Sheets link or drop CSV / Excel files. I will sort the tabs into clients, vehicles, services, labor, invoices and estimates, link them together, and import them in dependency order. Records already in the database are matched and skipped, so only new ones are added." }],
   busy: false,
 
@@ -111,10 +114,12 @@ export const useBulk = create<BulkState>()((set, get) => ({
 
   async run(mode, companyId) {
     const steps = get().steps.filter((s) => s.entity);
-    set({ busy: true, runs: Object.fromEntries(steps.map((s) => [s.id, idle()])) });
+    // "imported" is per company: never let another company's import unblock this one's dependents.
+    if (get().runCompany !== companyId) set({ imported: [] });
+    set({ busy: true, runCompany: companyId, runs: Object.fromEntries(steps.map((s) => [s.id, idle()])) });
     const put = (id: string, p: Partial<StepRun>) => set((s) => ({ runs: { ...s.runs, [id]: { ...s.runs[id], ...p } } }));
     const pending = new Set(steps.map((s) => s.entity!).filter((e) => !get().imported.includes(e)));
-    get().say(mode === "dry" ? "Starting dry run (nothing is saved)…" : "Importing for real, in dependency order…");
+    get().say(mode === "dry" ? `Starting dry run for company #${companyId} (nothing is saved)…` : `Importing into company #${companyId}, in dependency order…`);
 
     for (const step of steps) {
       const entity = step.entity!;
@@ -171,6 +176,6 @@ export const useBulk = create<BulkState>()((set, get) => ({
   },
 
   clear() {
-    set({ source: "", tabs: [], overrides: {}, steps: [], runs: {}, imported: [], busy: false, messages: get().messages.slice(0, 1) });
+    set({ source: "", tabs: [], overrides: {}, steps: [], runs: {}, imported: [], busy: false, runCompany: null, messages: get().messages.slice(0, 1) });
   },
 }));
