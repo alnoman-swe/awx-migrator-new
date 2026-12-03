@@ -37,7 +37,9 @@ export function BulkChat() {
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => endRef.current?.scrollIntoView({ block: "nearest" }), [messages.length]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length]);
 
   async function ingest(label: string, load: () => Promise<Tab[]>) {
     setLoading(true);

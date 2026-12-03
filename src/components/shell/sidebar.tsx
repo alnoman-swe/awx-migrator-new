@@ -29,7 +29,7 @@ function NavLink({
         "flex h-10 items-center gap-3 border-l-2 px-3 text-sm transition-colors focus-ring [&_svg]:size-[18px]",
         active
           ? "border-accent bg-sidebar-2 font-medium text-white"
-          : "border-transparent text-white/65 hover:bg-sidebar-2/60 hover:text-white",
+          : "border-transparent text-white/75 hover:bg-sidebar-2/60 hover:text-white",
       )}
     >
       {children}

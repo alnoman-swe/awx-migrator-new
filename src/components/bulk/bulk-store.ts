@@ -89,7 +89,7 @@ export const useBulk = create<BulkState>()((set, get) => ({
     get().say(
       `Read ${tabs.length} tab(s) from ${source}. Import plan, in dependency order:\n${lines.join("\n")}` +
         (skipped.length ? `\nNot imported: ${skipped.join(", ")}.` : "") +
-        "\nReview the plan below, then run the dry run.",
+        "\nReview the plan below, then run the dry run. Nothing is saved until you approve.",
     );
   },
 
@@ -157,6 +157,17 @@ export const useBulk = create<BulkState>()((set, get) => ({
       }
     }
     set({ busy: false });
+    if (mode === "dry") {
+      const rs = steps.map((s) => get().runs[s.id]);
+      const n = (k: keyof Counts) => rs.reduce((t, r) => t + (r.counts?.[k] ?? 0), 0);
+      get().say(
+        rs.some((r) => r.phase === "failed")
+          ? "Dry run finished with failures. Fix them and run the dry run again before migrating."
+          : `Dry run complete: ${n("created")} would be added, ${n("skipped")} already exist, ${n("error")} with errors. Nothing was saved. Review the results below, then click "Approve & migrate".`,
+        "migrator",
+        rs.some((r) => r.phase === "failed") ? "danger" : undefined,
+      );
+    }
   },
 
   clear() {
