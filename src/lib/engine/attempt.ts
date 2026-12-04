@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
   DuplicateStrategy,
   EntityDef,
@@ -13,6 +13,74 @@ import type { IdMapFile, IdValue } from "./store";
 export const TX_OPTIONS = { timeout: 120_000, maxWait: 20_000 } as const;
 
 class DryRunRollback extends Error {}
+
+/** A write escaped the selected company. Always fatal: it means a bug, never bad data. */
+export class CompanyScopeError extends Error {}
+
+const MODELS = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.name, m]));
+const scoped = (model: string) => !!MODELS.get(model)?.fields.some((f) => f.name === "companyId");
+const relations = (model: string) =>
+  (MODELS.get(model)?.fields ?? [])
+    .filter((f) => f.kind === "object" && f.relationFromFields?.length === 1 && f.relationToFields?.[0] === "id")
+    .map((f) => ({ fk: f.relationFromFields![0], target: f.type }));
+
+type Row = Record<string, unknown> & { id: string | number };
+type FindMany = (args: { where: { id: { in: (string | number)[] } }; select: Record<string, true> }) => Promise<Row[]>;
+
+/**
+ * Single point of company validation. Every row this batch created or updated, in any table, must:
+ *  - carry companyId === selected company, or (child tables without companyId) link to a parent that does;
+ *  - have every relation point at a row that exists and, where that row is company-scoped, belongs to the same company.
+ * Unscoped parents are walked until a company-scoped row is reached. Runs inside the transaction, so a throw saves nothing.
+ */
+export async function assertCompanyScope(tx: Prisma.TransactionClient, companyId: number, journal: JournalEntry[]) {
+  const fail = (msg: string): never => {
+    throw new CompanyScopeError(`Company guard stopped the import: ${msg}. Nothing from this batch was saved.`);
+  };
+  const seen = new Set<string>();
+  let queue = journal.map((e) => ({ model: e.model, id: e.id, written: true }));
+  while (queue.length) {
+    const byModel = new Map<string, Map<string | number, boolean>>();
+    for (const q of queue) {
+      const key = `${q.model}\u0000${q.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!byModel.has(q.model)) byModel.set(q.model, new Map());
+      byModel.get(q.model)!.set(q.id, q.written);
+    }
+    queue = [];
+    for (const [model, ids] of byModel) {
+      const findMany = (tx as unknown as Record<string, { findMany?: FindMany } | undefined>)[model.charAt(0).toLowerCase() + model.slice(1)]?.findMany;
+      if (!findMany) fail(`unknown table ${model}`);
+      const own = scoped(model);
+      const rels = relations(model);
+      const select = { id: true, ...(own ? { companyId: true } : {}), ...Object.fromEntries(rels.map((r) => [r.fk, true])) } as Record<string, true>;
+      const rows = await findMany!({ where: { id: { in: [...ids.keys()] } }, select });
+      const found = new Set(rows.map((r) => String(r.id)));
+      for (const id of ids.keys()) if (!found.has(String(id))) fail(`${model} #${id} does not exist (broken relation)`);
+      for (const row of rows) {
+        const at = `${model} #${row.id}`;
+        if (own && row.companyId !== companyId) fail(`${at} belongs to company ${String(row.companyId)}, not the selected company ${companyId}`);
+        const written = ids.get(row.id) ?? ids.get(String(row.id)) ?? false;
+        // Rows we wrote, and unscoped parents (which cannot prove their company themselves), get their relations checked.
+        if (!written && own) continue;
+        let anchored = own;
+        for (const { fk, target } of rels) {
+          const v = row[fk] as string | number | null | undefined;
+          if (v === null || v === undefined) continue;
+          if (target === "Company") {
+            if (v !== companyId) fail(`${at}.${fk} points to company ${v}, not the selected company ${companyId}`);
+            anchored = true;
+            continue;
+          }
+          if (scoped(target)) anchored = true;
+          queue.push({ model: target, id: v, written: false });
+        }
+        if (written && !anchored) fail(`${at} has no companyId and no link to a company-scoped parent`);
+      }
+    }
+  }
+}
 
 export interface BatchBuffer {
   journal: JournalEntry[];
@@ -58,6 +126,7 @@ export async function attemptBatch(env: AttemptEnv, rows: IndexedRow[]): Promise
         },
       };
       results = await env.def.importBatch(ctx, rows);
+      await assertCompanyScope(tx, env.companyId, buffer.journal);
       if (env.dryRun) throw new DryRunRollback();
     }, TX_OPTIONS);
   } catch (e) {

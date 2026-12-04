@@ -141,3 +141,13 @@ test("vendors, clients, vehicles, leads import + duplicates", async () => {
     }
   });
 });
+
+test("id map never resolves to another company's client", async () => {
+  await inTx(async (mk, tx) => {
+    const other = await tx.company.create({ data: { name: `Other ${u}` } as never, select: { id: true } });
+    const foreign = await tx.client.create({ data: { firstName: "Foreign", companyId: other.id }, select: { id: true } });
+    const ctx = mk("skip");
+    ctx.idMap.set("clients", `x${u}`, foreign.id); // stale/poisoned map entry pointing at company `other`
+    await assert.rejects(resolveClient(ctx, { legacyId: `x${u}` }, 0, "clientRef"), RowError);
+  });
+});

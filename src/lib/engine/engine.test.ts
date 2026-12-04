@@ -12,6 +12,7 @@ import { getRun, loadIdMap, safeName, saveRun } from "./store";
 
 const P = `T${Date.now()}-`;
 const COMPANY = 1;
+let OTHER = 0;
 
 const fake: EntityDef = {
   key: "vendors",
@@ -41,7 +42,7 @@ const fake: EntityDef = {
         out.push({ index: r.index, status: "updated", id: old.id });
         continue;
       }
-      const companyId = name.endsWith("FK") ? 999_999 : ctx.companyId;
+      const companyId = name.endsWith("FK") ? 999_999 : name.endsWith("OTHER") ? OTHER : ctx.companyId;
       const s = await ctx.tx.source.create({ data: { name, companyId } });
       ctx.journal.created("Source", s.id);
       if (r.data.legacy) ctx.idMap.set("vendors", String(r.data.legacy), s.id);
@@ -71,9 +72,11 @@ before(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), "migrator-test-"));
   process.env.MIGRATOR_DATA_DIR = dir;
   await db.source.create({ data: { name: `${P}existing`, companyId: COMPANY } });
+  OTHER = (await db.company.create({ data: { name: `${P}other` } })).id;
 });
 after(async () => {
   await db.source.deleteMany({ where: { name: { startsWith: P } } });
+  await db.company.deleteMany({ where: { name: { startsWith: P } } });
   await rm(dir, { recursive: true, force: true });
   await db.$disconnect();
 });
@@ -164,5 +167,16 @@ describe("engine", () => {
     assert.equal(await db.source.count({ where: { id: sourceId } }), 1);
     await db.client.delete({ where: { id: outsider.id } });
     assert.equal((await rollbackRun(s.runId!)).ok, true);
+  });
+
+  test("company guard: a write into another company aborts the run and saves nothing", async () => {
+    const before = await snapshot();
+    for (const dryRun of [true, false]) {
+      const s = await run(rows({ name: "ok" }, { name: "leak OTHER" }), { dryRun });
+      assert.equal(s.status, "failed");
+      assert.match(s.fatal ?? "", /Company guard.*not the selected company/);
+      assert.equal(await snapshot(), before);
+      assert.equal(await db.source.count({ where: { companyId: OTHER } }), 0);
+    }
   });
 });

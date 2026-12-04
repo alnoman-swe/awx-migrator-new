@@ -1,5 +1,5 @@
 import { RowError, type ErrorPolicy, type IndexedRow, type RowResult } from "@/lib/types";
-import { attemptBatch, type AttemptEnv, type BatchBuffer } from "./attempt";
+import { attemptBatch, CompanyScopeError, type AttemptEnv, type BatchBuffer } from "./attempt";
 import { groupRows } from "./batches";
 import { translateError } from "./errors";
 
@@ -42,6 +42,7 @@ export async function processBatch(env: AttemptEnv, rows: IndexedRow[], opts: Pr
       return { results, halted: false };
     }
     const err = r.error;
+    if (err instanceof CompanyScopeError) throw new FatalError(err.message);
     const bad = err instanceof RowError ? groupOf(pending, err.index, opts.groupBy) : [];
     if (err instanceof RowError && bad.length) {
       const blame = bad.length > 1 ? ` (row ${err.index + 1} of this group)` : "";
