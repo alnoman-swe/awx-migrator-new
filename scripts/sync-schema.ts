@@ -1,12 +1,13 @@
 import "dotenv/config";
 import { execSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { fetchPlatformSchema, platformBranch, platformRepo } from "@/lib/platform-schema";
 
 const FILE = "prisma/schema.prisma";
 
 async function main() {
-  console.log(`schema:sync: ${platformRepo()} @ ${platformBranch()}`);
+  console.log(`schema:sync: ${platformRepo().replace(/\/\/[^@/]+@/, "//***@")} @ ${platformBranch()}`);
+  mkdirSync("prisma", { recursive: true });
   try {
     writeFileSync(FILE, await fetchPlatformSchema());
   } catch (e) {
