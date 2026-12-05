@@ -62,9 +62,10 @@ Import in this order; later entities resolve references (legacy ids) created by 
 in your file do not matter, you map them. Sample messy exports live in `samples/` (`npm run samples`
 regenerates them).
 
-For a clean migration, have the shop fill the standard workbook `templates/migration-template.xlsx`
+For a clean migration, have each company fill its own copy of the standard workbook (Bulk import page → Download template;
+file `public/templates/migration-template.xlsx`)
 (one tab per entity, in import order, with headers that auto-map 1:1, dropdowns and an Instructions tab;
-`templates/migration-template-example.xlsx` shows it filled in). Upload the whole file on the Bulk import
+`public/templates/migration-template-example.xlsx` shows it filled in). Upload the whole file on the Bulk import
 page. `npm run template` regenerates both from the field definitions (needs `pip install openpyxl`) and
 checks the example through the real bulk planner; re-run it after changing `src/lib/entities/fields/`.
 

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
   DuplicateStrategy,
@@ -19,10 +21,20 @@ export class CompanyScopeError extends Error {}
 
 const MODELS = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.name, m]));
 const scoped = (model: string) => !!MODELS.get(model)?.fields.some((f) => f.name === "companyId");
-const relations = (model: string) =>
-  (MODELS.get(model)?.fields ?? [])
-    .filter((f) => f.kind === "object" && f.relationFromFields?.length === 1 && f.relationToFields?.[0] === "id")
-    .map((f) => ({ fk: f.relationFromFields![0], target: f.type }));
+// Prisma 7's runtime dmmf no longer carries relationFromFields/relationToFields, so read the
+// single-column `fields: [x], references: [id]` relations from the synced schema file instead.
+let RELATIONS: Map<string, { fk: string; target: string }[]> | undefined;
+const relations = (model: string) => {
+  if (!RELATIONS) {
+    RELATIONS = new Map();
+    const schema = readFileSync(path.join(process.cwd(), "prisma", "schema.prisma"), "utf8");
+    for (const [, name, body] of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
+      const rels = [...body.matchAll(/^\s*\w+\s+(\w+)\??\s+@relation\([^)]*fields:\s*\[(\w+)\][^)]*references:\s*\[id\]/gm)];
+      RELATIONS.set(name, rels.map(([, target, fk]) => ({ fk, target })));
+    }
+  }
+  return RELATIONS.get(model) ?? [];
+};
 
 type Row = Record<string, unknown> & { id: string | number };
 type FindMany = (args: { where: { id: { in: (string | number)[] } }; select: Record<string, true> }) => Promise<Row[]>;

@@ -2,7 +2,7 @@
 
     python3 scripts/make-template.py        (needs: pip install openpyxl, and npm install)
 
-Writes templates/migration-template.xlsx (blank) and templates/migration-template-example.xlsx
+Writes public/templates/migration-template.xlsx (blank) and public/templates/migration-template-example.xlsx
 (linked sample rows), then runs the example through the real bulk planner (scripts/template.ts check).
 Re-run after changing any file in src/lib/entities/fields/.
 """
@@ -20,7 +20,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 ROOT = Path(__file__).resolve().parent.parent
 TSX = str(ROOT / "node_modules" / ".bin" / "tsx")
-OUT = ROOT / "templates"
+OUT = ROOT / "public" / "templates"  # served at /templates/…, downloaded from the Bulk import page
 LAST_ROW = 5000  # dropdowns and formats cover this many data rows
 
 FONT = "Arial"
@@ -209,6 +209,7 @@ def instructions(wb, metas):
 
     put("How to fill it in", size=12, bold=True, color=NAVY); r += 1
     steps = [
+        "0. ONE WORKBOOK PER COMPANY. Everything in this file is imported into the company selected in the migrator's top bar; select it before uploading.",
         "1. Keep the tab names and the header row exactly as they are. Do not add rows above the headers.",
         "2. One record per row. Delete or leave empty any tab you are not migrating. Extra columns of your own are ignored.",
         "3. Legacy ID (yellow) is the record's id from the old system. Fill it on every row, unique per record. Other tabs use it to link records.",
@@ -267,7 +268,7 @@ def build(path, with_examples):
 
 
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     build(OUT / "migration-template.xlsx", with_examples=False)
     example = OUT / "migration-template-example.xlsx"
     build(example, with_examples=True)

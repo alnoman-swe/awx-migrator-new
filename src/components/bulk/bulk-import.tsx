@@ -1,9 +1,9 @@
 "use client";
 
-import { FlaskConical, Rocket, Trash2 } from "lucide-react";
+import { Download, FileSpreadsheet, FlaskConical, Rocket, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useCompany } from "@/components/shell/company-store";
 import { useMeta } from "@/components/shell/use-meta";
@@ -30,6 +30,7 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
 
   return (
     <div className="space-y-4">
+      <TemplateBar company={companyId === null ? null : nameOf(companyId)} />
       <BulkChat />
       {steps.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -74,6 +75,34 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
           {waiting.length > 0 && <p className="text-warning">Not previewed because they depend on earlier tabs: {waiting.map((s) => s.tab).join(", ")}. They are checked row by row during the import.</p>}
         </div>
       </Dialog>
+    </div>
+  );
+}
+
+/** The standard workbook (public/templates, built by scripts/make-template.py). One copy per company, named after it. */
+function TemplateBar({ company }: { company: string | null }) {
+  const file = `AWX migration${company ? ` - ${company.replace(/[\\/:*?"<>|]/g, "")}` : ""}.xlsx`;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+      <div className="flex items-center gap-3 text-[13px]">
+        <FileSpreadsheet className="size-5 shrink-0 text-accent" aria-hidden />
+        <div>
+          <div className="font-medium">Standard migration template</div>
+          <div className="text-xs text-muted">
+            One workbook per company: a tab per record type, headers that map automatically, dropdowns and instructions. Fill it, then drop it below.
+            {company ? <> This copy is for <b className="text-fg">{company}</b>.</> : " Pick the company in the top bar first."}
+          </div>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <a className={buttonClass("ghost", "sm")} href="/templates/migration-template-example.xlsx" download="AWX migration - example.xlsx">
+          Example
+        </a>
+        <a className={buttonClass("primary", "sm")} href="/templates/migration-template.xlsx" download={file}>
+          <Download aria-hidden />
+          Download template
+        </a>
+      </div>
     </div>
   );
 }
