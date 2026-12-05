@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, FileSpreadsheet, FlaskConical, Rocket, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -18,6 +18,8 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
   const nameOf = (id: number | null) => meta?.companies.find((c) => c.id === id)?.name ?? `#${id}`;
   const otherCompany = runCompany !== null && runCompany !== companyId && Object.keys(runs).length > 0;
   const [confirm, setConfirm] = useState(false);
+  // Coming back from the wizard's "Fix": pull its saved edits into the plan.
+  useEffect(() => useBulk.getState().syncFixes(), []);
   const active = steps.filter((s) => s.entity);
   const total = active.reduce((n, s) => n + s.rows.length, 0);
   const bad = active.reduce((n, s) => n + issuesOf(s).badRows, 0);

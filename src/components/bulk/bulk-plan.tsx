@@ -22,7 +22,7 @@ const OPTIONS = [{ value: "", label: "Don't import" }, ...ENTITY_META.map((m) =>
 function openInWizard(step: Step, router: ReturnType<typeof useRouter>) {
   const session: Session = {
     entity: step.entity!, step: 2, fileName: step.tab, sheets: [], sheet: null, headers: step.headers, raw: step.rows,
-    mappings: step.mappings, aiFields: [], aiNotes: [], edits: {}, excluded: [], strategy: "skip", policy: "skip-bad-rows",
+    mappings: step.mappings, aiFields: [], aiNotes: [], edits: step.edits ?? {}, excluded: step.excluded ?? [], strategy: "skip", policy: "skip-bad-rows",
     dryRun: null, commit: null, version: 0,
   };
   try {

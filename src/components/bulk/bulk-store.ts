@@ -7,6 +7,7 @@ import { ENTITY_META, ROW_VALIDATORS } from "@/lib/entities/meta";
 import { applyMappings } from "@/lib/transform";
 import { validateRows } from "@/lib/validate";
 import { orderEntities } from "@/components/shell/order";
+import type { Session } from "@/store/import-store";
 import type { EntityKey, IndexedRow, ProgressEvent, RowResult, RunRecord } from "@/lib/types";
 
 export type Counts = RunRecord["counts"];
@@ -30,7 +31,23 @@ const metaOf = (e: EntityKey) => ENTITY_META.find((m) => m.key === e)!;
 const idle = (): StepRun => ({ phase: "idle", done: 0, total: 0, results: [] });
 
 export function rowsOf(s: Step): IndexedRow[] {
-  return s.entity ? applyMappings(s.rows, s.mappings, metaOf(s.entity).fields) : [];
+  if (!s.entity) return [];
+  const ex = new Set(s.excluded);
+  return applyMappings(s.rows, s.mappings, metaOf(s.entity).fields)
+    .filter((r) => !ex.has(r.index))
+    .map((r) => (s.edits?.[r.index] ? { index: r.index, data: { ...r.data, ...s.edits[r.index] } } : r));
+}
+
+/** Pick up fixes saved by the import wizard ("Fix" button) for this tab, if its session still belongs to it. */
+function withFixes(s: Step): Step {
+  if (!s.entity) return s;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(`awx-import:${s.entity}`) ?? "null") as Session | null;
+    if (!saved || saved.fileName !== s.tab || saved.headers.join("\u0000") !== s.headers.join("\u0000")) return s;
+    return { ...s, mappings: saved.mappings.length ? saved.mappings : s.mappings, edits: saved.edits, excluded: saved.excluded };
+  } catch {
+    return s;
+  }
 }
 
 export function issuesOf(s: Step) {
@@ -57,12 +74,14 @@ interface BulkState {
   setEntity(id: string, entity: EntityKey | null): void;
   aiRemap(id: string): Promise<void>;
   run(mode: "dry" | "commit", companyId: number): Promise<void>;
+  /** Re-read wizard fixes; resets results of tabs that changed. */
+  syncFixes(): void;
   clear(): void;
 }
 
 function replan(tabs: Tab[], overrides: BulkState["overrides"]): Step[] {
   const base = planTabs(tabs).map((s) => (s.tab in overrides ? { ...s, entity: overrides[s.tab] } : s));
-  const steps = base.map((s) => (s.entity ? { ...s, mappings: mapStep(s, s.entity, base) } : { ...s, mappings: [] }));
+  const steps = base.map((s) => (s.entity ? withFixes({ ...s, mappings: mapStep(s, s.entity, base) }) : { ...s, mappings: [] }));
   return steps.sort((a, b) => (a.entity ? TIER.get(a.entity)! : 99) - (b.entity ? TIER.get(b.entity)! : 99));
 }
 
@@ -173,6 +192,19 @@ export const useBulk = create<BulkState>()((set, get) => ({
         rs.some((r) => r.phase === "failed") ? "danger" : undefined,
       );
     }
+  },
+
+  syncFixes() {
+    const runs = { ...get().runs };
+    let changed = false;
+    const steps = get().steps.map((s) => {
+      const n = withFixes(s);
+      if (JSON.stringify([n.mappings, n.edits, n.excluded]) === JSON.stringify([s.mappings, s.edits, s.excluded])) return s;
+      changed = true;
+      delete runs[s.id];
+      return n;
+    });
+    if (changed) set({ steps, runs });
   },
 
   clear() {

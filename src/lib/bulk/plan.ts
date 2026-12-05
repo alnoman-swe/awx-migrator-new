@@ -1,7 +1,7 @@
 import { autoMap, fitsSample, scoreHeader } from "@/lib/automap";
 import { parseNumber } from "@/lib/transform";
 import { ENTITY_META } from "@/lib/entities/meta";
-import type { ColumnMapping, EntityKey, RawRow } from "@/lib/types";
+import type { ColumnMapping, EntityKey, MappedRow, RawRow } from "@/lib/types";
 
 export interface Tab {
   name: string;
@@ -22,6 +22,9 @@ export interface Step {
   /** Tab whose rows were merged in as line items, and its (renamed) headers. */
   child?: string;
   childHeaders?: string[];
+  /** Cell fixes and excluded rows made in the import wizard (row index → field → value). */
+  edits?: Record<number, Record<string, MappedRow[string]>>;
+  excluded?: number[];
 }
 
 const NAME_RULES: [RegExp, EntityKey | null][] = [
