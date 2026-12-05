@@ -17,11 +17,14 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.table import Table, TableStyleInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 TSX = str(ROOT / "node_modules" / ".bin" / "tsx")
 OUT = ROOT / "public" / "templates"  # served at /templates/…, downloaded from the Bulk import page
 LAST_ROW = 5000  # dropdowns and formats cover this many data rows
+TABLE_ROWS = 300  # empty banded rows pre-drawn in each Excel Table; it grows on its own when typed/pasted past
+TABLE_STYLE = "TableStyleMedium2"
 
 FONT = "Arial"
 NAVY, RED, GOLD, GREY = "1F3864", "C00000", "BF8F00", "595959"
@@ -144,9 +147,18 @@ def letter_of(metas, entity, field):
     return get_column_letter([c["key"] for c in cols].index(field) + 1)
 
 
+def add_table(ws, name, ncols, last_row):
+    t = Table(displayName=name, ref=f"A1:{get_column_letter(ncols)}{last_row}")
+    t.tableStyleInfo = TableStyleInfo(name=TABLE_STYLE, showRowStripes=True)
+    ws.add_table(t)  # the table brings its own filter buttons; never also set ws.auto_filter (Excel then "repairs" the file)
+
+
 def data_tab(wb, metas, meta, rows):
     ws = wb.create_sheet(meta["key"].title())
+    ws.sheet_properties.tabColor = NAVY
     cols = columns(meta)
+    heads = [header_text(meta, f) for f in cols]
+    assert len(set(heads)) == len(heads), f"{meta['key']}: duplicate headers break the Excel Table"
     for i, f in enumerate(cols, 1):
         c = ws.cell(row=1, column=i, value=header_text(meta, f))
         key = f["key"] == meta.get("legacyKey")
@@ -182,12 +194,13 @@ def data_tab(wb, metas, meta, rows):
             c.number_format = FORMAT.get(f["type"], "@")
     ws.row_dimensions[1].height = 32
     ws.freeze_panes = "B2"
-    ws.auto_filter.ref = f"A1:{get_column_letter(len(cols))}1"
+    add_table(ws, "tbl" + meta["key"].title(), len(cols), max(TABLE_ROWS, len(rows)) + 1)
 
 
 def instructions(wb, metas):
     ws = wb.active
     ws.title = "Instructions"
+    ws.sheet_properties.tabColor = GOLD
     ws.sheet_view.showGridLines = False
     widths = {"A": 16, "B": 26, "C": 11, "D": 10, "E": 90}
     for k, v in widths.items():
@@ -233,17 +246,17 @@ def instructions(wb, metas):
     put("Import order (the bulk importer follows it automatically)", size=12, bold=True, color=NAVY); r += 1
     for i, m in enumerate(metas.values(), 1):
         deps = ", ".join(d.title() for d in m["dependsOn"]) or "nothing"
-        put(f"{i}. {m['key'].title()}", bold=True)
+        c = put(f"{i}. {m['key'].title()}", bold=True, color="0563C1")
+        c.hyperlink = f"#'{m['key'].title()}'!A2"  # click to jump to the tab
         put(f"{m['description']}  Needs: {deps}.  Duplicates: {m['matchHint']}", col=2)
         ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=5); ws.row_dimensions[r].height = 42; r += 1
     r += 1
 
     put("Column reference", size=12, bold=True, color=NAVY); r += 1
+    ref_top = r
     for i, h in enumerate(["Tab", "Column", "Required", "Type", "Rules"], 1):
         c = ws.cell(row=r, column=i, value=h)
         c.font = Font(name=FONT, bold=True, color="FFFFFF")
-        c.fill = FILL_TITLE
-        c.border = BOX
     r += 1
     for m in metas.values():
         for f in columns(m):
@@ -252,8 +265,10 @@ def instructions(wb, metas):
                 c = ws.cell(row=r, column=i, value=v)
                 c.font = Font(name=FONT, size=9, bold=i == 2)
                 c.alignment = Alignment(wrap_text=True, vertical="top")
-                c.border = BOX
             r += 1
+    t = Table(displayName="tblColumnReference", ref=f"A{ref_top}:E{r - 1}")
+    t.tableStyleInfo = TableStyleInfo(name="TableStyleLight9", showRowStripes=True)
+    ws.add_table(t)
     ws.freeze_panes = "A3"
 
 
