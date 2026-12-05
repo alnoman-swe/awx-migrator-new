@@ -14,7 +14,8 @@
     "migrate": "tsx scripts/migrate.ts",
     "testdb:up": "./scripts/testdb.sh",
     "samples": "tsx scripts/make-samples.ts",
-    "db:counts": "./scripts/db-counts.sh"
+    "db:counts": "./scripts/db-counts.sh",
+    "template": "python3 scripts/make-template.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
