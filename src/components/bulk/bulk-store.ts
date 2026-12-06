@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { aiMap, commit, dryRun } from "@/lib/api-client";
 import { mapStep, planTabs, type Step, type Tab } from "@/lib/bulk/plan";
 import { ENTITY_META, ROW_VALIDATORS } from "@/lib/entities/meta";
@@ -67,6 +68,8 @@ interface BulkState {
   imported: EntityKey[];
   messages: Msg[];
   busy: boolean;
+  /** Last run started (restored after a refresh to tell an interrupted test from an interrupted import). */
+  mode: "dry" | "commit" | null;
   /** Company the current results belong to; approval is only valid for this company. */
   runCompany: number | null;
   say(text: string, role?: Msg["role"], tone?: Msg["tone"]): void;
@@ -79,13 +82,44 @@ interface BulkState {
   clear(): void;
 }
 
+/** IndexedDB key/value storage: a workbook plus its results can exceed sessionStorage's ~5 MB. */
+const idb: StateStorage = (() => {
+  let dbp: Promise<IDBDatabase> | null = null;
+  const open = () =>
+    (dbp ??= new Promise((ok, fail) => {
+      const req = indexedDB.open("awx-migrator", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("kv");
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => fail(req.error);
+    }));
+  const tx = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) =>
+    open().then(
+      (db) =>
+        new Promise<T>((ok, fail) => {
+          const req = fn(db.transaction("kv", mode).objectStore("kv"));
+          req.onsuccess = () => ok(req.result as T);
+          req.onerror = () => fail(req.error);
+        }),
+    );
+  // Progress events fire many times a second; write the latest state at most every 500 ms.
+  const pending = new Map<string, ReturnType<typeof setTimeout>>();
+  return {
+    getItem: (k) => tx<string | undefined>("readonly", (s) => s.get(k)).then((v) => v ?? null),
+    setItem: (k, v) => {
+      clearTimeout(pending.get(k));
+      pending.set(k, setTimeout(() => (pending.delete(k), void tx("readwrite", (s) => s.put(v, k)).catch(() => {})), 500));
+    },
+    removeItem: (k) => tx("readwrite", (s) => s.delete(k)).then(() => undefined),
+  };
+})();
+
 function replan(tabs: Tab[], overrides: BulkState["overrides"]): Step[] {
   const base = planTabs(tabs).map((s) => (s.tab in overrides ? { ...s, entity: overrides[s.tab] } : s));
   const steps = base.map((s) => (s.entity ? withFixes({ ...s, mappings: mapStep(s, s.entity, base) }) : { ...s, mappings: [] }));
   return steps.sort((a, b) => (a.entity ? TIER.get(a.entity)! : 99) - (b.entity ? TIER.get(b.entity)! : 99));
 }
 
-export const useBulk = create<BulkState>()((set, get) => ({
+export const useBulk = create<BulkState>()(persist((set, get) => ({
   source: "",
   tabs: [],
   overrides: {},
@@ -93,6 +127,7 @@ export const useBulk = create<BulkState>()((set, get) => ({
   runs: {},
   imported: [],
   runCompany: null,
+  mode: null,
   messages: [{ role: "migrator", text: "" }],
   busy: false,
 
@@ -126,6 +161,7 @@ export const useBulk = create<BulkState>()((set, get) => ({
   },
 
   async run(mode, companyId) {
+    set({ mode });
     const steps = get().steps.filter((s) => s.entity);
     // "imported" is per company: never let another company's import unblock this one's dependents.
     if (get().runCompany !== companyId) set({ imported: [] });
@@ -188,6 +224,31 @@ export const useBulk = create<BulkState>()((set, get) => ({
   },
 
   clear() {
-    set({ source: "", tabs: [], overrides: {}, steps: [], runs: {}, imported: [], busy: false, runCompany: null, messages: get().messages.slice(0, 1) });
+    set({ source: "", tabs: [], overrides: {}, steps: [], runs: {}, imported: [], busy: false, runCompany: null, mode: null, messages: get().messages.slice(0, 1) });
+  },
+}), {
+  // Survive a page refresh: keep the workbook, plan and results until the user clicks Clear.
+  name: "awx-bulk",
+  storage: createJSONStorage(() => idb),
+  skipHydration: true, // rehydrated by the Bulk import page (IndexedDB is browser-only)
+  partialize: ({ busy: _b, ...rest }) => rest,
+  onRehydrateStorage: () => (state) => {
+    if (!state) return;
+    // A refresh killed the browser loop. The tab that was importing keeps running on the server and finishes;
+    // later tabs never started. Re-running is safe: rows already imported are matched and skipped.
+    const runs = { ...state.runs };
+    let cut = false;
+    for (const [id, r] of Object.entries(runs)) {
+      if (r.phase !== "running" && !(state.mode === "commit" && r.phase === "idle")) continue;
+      cut = true;
+      runs[id] = state.mode === "commit"
+        ? { ...r, phase: "failed", message: r.phase === "running" ? "Interrupted by refresh; it may have finished (see History)" : "Not started (page was refreshed)" }
+        : { phase: "idle", done: 0, total: 0, results: [] };
+    }
+    if (!cut) return;
+    useBulk.setState({ runs, busy: false });
+    state.say(state.mode === "commit"
+      ? "The page was refreshed during the import. Run the test again, then Import to finish the rest; rows already imported are skipped, not duplicated."
+      : "The page was refreshed during the test run. Click Test run to start it again.", "migrator", "danger");
   },
 }));

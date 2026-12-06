@@ -18,8 +18,23 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
   const nameOf = (id: number | null) => meta?.companies.find((c) => c.id === id)?.name ?? `#${id}`;
   const otherCompany = runCompany !== null && runCompany !== companyId && Object.keys(runs).length > 0;
   const [confirm, setConfirm] = useState(false);
-  // Coming back from the wizard's "Fix": pull its saved edits into the plan.
-  useEffect(() => useBulk.getState().syncFixes(), []);
+  const [ready, setReady] = useState(() => useBulk.persist.hasHydrated());
+  useEffect(() => {
+    // Restore the saved session once per page load (not on in-app navigation, where a run may still be live),
+    // then pull in edits saved by the wizard's "Fix".
+    const restore = useBulk.persist.hasHydrated() ? Promise.resolve() : useBulk.persist.rehydrate();
+    void Promise.resolve(restore).finally(() => {
+      useBulk.getState().syncFixes();
+      setReady(true);
+    });
+  }, []);
+  // Leaving mid-run stops the remaining tabs, so ask first.
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
   const active = steps.filter((s) => s.entity);
   const total = active.reduce((n, s) => n + s.rows.length, 0);
   const bad = active.reduce((n, s) => n + issuesOf(s).badRows, 0);
@@ -30,6 +45,7 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
   const waiting = active.filter((s) => runs[s.id]?.phase === "waiting");
   const blocked = companyId === null ? "Pick a company at the top" : !active.length ? "Nothing to import yet" : null;
 
+  if (!ready) return <div className="h-40" aria-busy />;
   return (
     <div className="space-y-5">
       {!steps.length && <TemplateBar company={companyId === null ? null : nameOf(companyId)} />}
