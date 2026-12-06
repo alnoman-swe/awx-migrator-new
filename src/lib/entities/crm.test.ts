@@ -151,3 +151,15 @@ test("id map never resolves to another company's client", async () => {
     await assert.rejects(resolveClient(ctx, { legacyId: `x${u}` }, 0, "clientRef"), RowError);
   });
 });
+
+test("lead with unknown clientRef falls back to email", async () => {
+  await inTx(async (mk, tx) => {
+    const email = `lead-fb-${u}@example.com`;
+    const client = await tx.client.create({ data: { firstName: "Lea", email, companyId: 1 }, select: { id: true } });
+    const ctx = mk("create");
+    const [r] = await leadsEntity.importBatch(ctx, [{ index: 0, data: { clientName: "Lea", clientEmail: email, clientRef: `nope-${u}` } }]);
+    assert.notEqual(r.status, "error");
+    const lead = await tx.lead.findUniqueOrThrow({ where: { id: Number(r.id) }, select: { clientId: true } });
+    assert.equal(lead.clientId, client.id);
+  });
+});

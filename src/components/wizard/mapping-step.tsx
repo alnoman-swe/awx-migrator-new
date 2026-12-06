@@ -68,12 +68,12 @@ export function MappingStep() {
       const { next, changed } = merge(res.mappings);
       s.setMappings(next, { fields: changed, notes: res.notes });
       toast({
-        title: changed.length ? `Claude changed ${changed.length} field(s)` : "Claude agrees with the current mapping",
-        description: changed.length ? "Highlighted rows need your review." : undefined,
+        title: changed.length ? `Claude changed ${changed.length} field${changed.length > 1 ? "s" : ""}` : "Claude agrees with this mapping",
+        description: changed.length ? "Changes are highlighted. Check them." : undefined,
         tone: changed.length ? "info" : "success",
       });
     } catch (e) {
-      toast({ title: "Claude mapping unavailable", description: `${(e as Error).message}. Map the remaining fields by hand.`, tone: "warning" });
+      toast({ title: "Claude is unavailable", description: (e as Error).message, tone: "warning" });
     } finally {
       setAiBusy(false);
     }
@@ -90,8 +90,8 @@ export function MappingStep() {
       <div className="mx-auto w-full max-w-[1400px] flex-1 space-y-4 p-4">
         <Card>
           <CardHeader
-            title="Map your columns"
-            description={`${mappedKeys.length} of ${meta.fields.length} fields mapped. Required fields need a column or a default. Try Auto-map first; Claude-changed fields are highlighted for review.`}
+            title="Match your columns"
+            description={`${mappedKeys.length} of ${meta.fields.length} matched`}
             actions={
               <>
                 <TemplatesMenu entity={s.entity} mappings={s.mappings} headers={s.headers} onLoad={loadTemplate} />
@@ -99,8 +99,8 @@ export function MappingStep() {
                   Auto-map
                 </Button>
                 <Button size="sm" variant={ai ? "primary" : undefined} icon={<Sparkles />} loading={aiBusy} onClick={mapWithClaude} disabled={!ai}
-                  title={ai ? "Send the headers and 8 sample rows to Claude for a suggested mapping. You review every change." : AI_OFF_HINT}>
-                  {ai ? "Map with Claude" : "Map with Claude (off)"}
+                  title={ai ? "Claude suggests a mapping from your headers and 8 sample rows. You review every change." : AI_OFF_HINT}>
+                  Map with Claude
                 </Button>
               </>
             }
@@ -117,15 +117,15 @@ export function MappingStep() {
             </div>
           )}
           {missing.length > 0 && (
-            <div className="border-b border-line bg-danger/5 px-4 py-2 text-xs text-danger">
-              Required and not mapped: {missing.map((f) => f.label).join(", ")}
+            <div className="border-b border-line bg-danger/5 px-5 py-2 text-xs text-danger">
+              Still needed: {missing.map((f) => f.label).join(", ")}
             </div>
           )}
           <MappingTable fields={meta.fields} headers={s.headers} raw={s.raw} mappings={s.mappings} aiFields={s.aiFields} onChange={change} />
         </Card>
 
         <Card>
-          <CardHeader title="Preview" description="First 5 rows as they will be imported, after clean-up." />
+          <CardHeader title="Preview" description="First 5 rows, as they will be imported" />
           {mappedKeys.length ? (
             <RawPreview
               headers={mappedKeys}
@@ -141,8 +141,8 @@ export function MappingStep() {
       <StepFooter
         onBack={() => s.setStep(0)}
         onNext={() => s.setStep(2)}
-        nextLabel="Review data"
-        blocked={missing.length ? `Map ${missing.length} required field${missing.length > 1 ? "s" : ""} to continue` : null}
+        nextLabel="Next: review rows"
+        blocked={missing.length ? `${missing.length} required field${missing.length > 1 ? "s" : ""} left` : null}
       />
     </>
   );

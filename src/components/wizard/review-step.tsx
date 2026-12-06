@@ -79,9 +79,9 @@ export function ReviewStep() {
 
   const tabs: [Mode, string, number][] = [
     ["all", "All", s.rows.length],
-    ["errors", "Errors", idx.errorRows.size],
+    ["errors", "To fix", idx.errorRows.size],
     ["warnings", "Warnings", idx.warningRows.size],
-    ...(dbErrors.size ? ([["db", "Dry-run errors", dbErrors.size]] as [Mode, string, number][]) : []),
+    ...(dbErrors.size ? ([["db", "Failed in test", dbErrors.size]] as [Mode, string, number][]) : []),
     ...(excluded.size ? ([["excluded", "Excluded", excluded.size]] as [Mode, string, number][]) : []),
   ];
 
@@ -90,7 +90,7 @@ export function ReviewStep() {
       <div className="mx-auto flex w-full max-w-[1400px] flex-1 gap-4 p-4" style={{ height: "calc(100vh - 210px)", minHeight: 480 }}>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-md border border-line bg-surface p-0.5" role="tablist" aria-label="Row filter">
+            <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="tablist" aria-label="Row filter">
               {tabs.map(([m, label, n]) => (
                 <button
                   key={m}
@@ -98,7 +98,7 @@ export function ReviewStep() {
                   role="tab"
                   aria-selected={mode === m}
                   onClick={() => { setMode(m); setActive(null); }}
-                  className={clsx("rounded px-2.5 py-1 text-xs font-medium focus-ring", mode === m ? "bg-surface-2 text-fg" : "text-muted hover:text-fg")}
+                  className={clsx("rounded-md px-3 py-1.5 text-xs font-medium focus-ring", mode === m ? "bg-accent/10 text-fg" : "text-muted hover:text-fg")}
                 >
                   {label} <span className={clsx("tnum", m === "errors" || m === "db" ? n && "text-danger" : m === "warnings" ? n && "text-warning" : "text-faint")}>{fmt(n)}</span>
                 </button>
@@ -106,11 +106,11 @@ export function ReviewStep() {
             </div>
             <div className="relative w-56">
               <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all cells" className="pl-7" aria-label="Search rows" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="pl-7" aria-label="Search rows" />
             </div>
             {fieldFilter && (
               <Button size="sm" variant="ghost" onClick={() => setFieldFilter(null)}>
-                Clear column filter
+                Clear filter
               </Button>
             )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -123,8 +123,8 @@ export function ReviewStep() {
                   Include {selected.size ? "selected" : "all"}
                 </Button>
               ) : !selected.size && idx.errorRows.size > 0 ? (
-                <Button size="sm" icon={<Ban />} onClick={() => s.setExcluded([...idx.errorRows], true)} title="Leave every row that still has errors out of this import. Undo from the Excluded tab.">
-                  Exclude {fmt(idx.errorRows.size)} error {idx.errorRows.size === 1 ? "row" : "rows"}
+                <Button size="sm" icon={<Ban />} onClick={() => s.setExcluded([...idx.errorRows], true)} title="Leave rows with errors out. Undo from the Excluded tab.">
+                  Skip {fmt(idx.errorRows.size)} bad {idx.errorRows.size === 1 ? "row" : "rows"}
                 </Button>
               ) : (
                 <Button size="sm" icon={<Ban />} disabled={!selected.size} onClick={() => { s.setExcluded([...selected], true); setSelected(new Set()); }}>
@@ -156,10 +156,10 @@ export function ReviewStep() {
           />
           {!visible.length && <p className="text-center text-xs text-muted">No rows match this filter.</p>}
         </div>
-        <aside className="hidden w-72 shrink-0 flex-col overflow-hidden rounded-lg border border-line bg-surface xl:flex">
+        <aside className="hidden w-72 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-surface xl:flex">
           <div className="border-b border-line px-3 py-2.5">
-            <h2 className="text-[13px] font-semibold">Issues by field</h2>
-            <p className="text-[11px] text-muted">Click a field to show only its rows.</p>
+            <h2 className="text-[13px] font-semibold">Issues</h2>
+            <p className="text-[11px] text-muted">Click one to filter.</p>
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             <ErrorSummary fields={fields} errors={s.errors} active={fieldFilter} onPick={(f) => { setFieldFilter(f); setActive(null); }} />
@@ -169,12 +169,12 @@ export function ReviewStep() {
       <StepFooter
         onBack={() => s.setStep(1)}
         onNext={() => s.setStep(3)}
-        nextLabel="Dry run"
+        nextLabel="Next: test run"
       >
         <span className="text-xs text-muted">
-          {fmt(s.rows.length - excluded.size)} rows to import
-          {idx.errorRows.size > 0 && <span className="text-danger">, {fmt(idx.errorRows.size)} with errors (fix, exclude, or skip them at commit)</span>}
-          {Object.keys(s.edits).length > 0 && <span>, {fmt(Object.keys(s.edits).length)} {Object.keys(s.edits).length === 1 ? "row" : "rows"} edited</span>}
+          {fmt(s.rows.length - excluded.size)} rows ready
+          {idx.errorRows.size > 0 && <span className="text-danger"> · {fmt(idx.errorRows.size)} to fix or skip</span>}
+          {Object.keys(s.edits).length > 0 && <span> · {fmt(Object.keys(s.edits).length)} edited</span>}
         </span>
       </StepFooter>
     </>

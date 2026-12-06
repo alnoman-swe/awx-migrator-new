@@ -6,7 +6,7 @@ export default function HomePage() {
     <div className="mx-auto max-w-7xl px-6 py-8">
       <PageHeader
         title="Migrate shop data"
-        description="Start with the card marked Next up. For each entity: upload the file, map its columns, fix flagged rows, dry run, then commit. New here? Read the Guide in the sidebar."
+        description="Bring a shop's old data into Autoworx. Nothing is saved until you confirm."
       />
       <Dashboard />
     </div>

@@ -23,9 +23,3 @@ export function orderEntities(entities: EntityMeta[]): OrderedEntity[] {
     .sort((a, b) => a.tier - b.tier || a.i - b.i)
     .map(({ e, tier }, i) => ({ ...e, tier, step: i + 1 }));
 }
-
-export function groupByTier(entities: OrderedEntity[]): OrderedEntity[][] {
-  const out: OrderedEntity[][] = [];
-  for (const e of entities) (out[e.tier] ??= []).push(e);
-  return out.filter(Boolean);
-}

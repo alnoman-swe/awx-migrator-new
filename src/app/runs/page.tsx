@@ -8,8 +8,8 @@ export default function RunsPage() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
       <PageHeader
-        title="Run history"
-        description="Every committed import, newest first. Open a run to see its row errors, what it wrote, and to roll it back."
+        title="History"
+        description="Every import, newest first. Open one to see details or undo it."
       />
       <RunsList />
     </div>

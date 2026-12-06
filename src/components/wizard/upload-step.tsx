@@ -41,7 +41,9 @@ export function UploadStep() {
         mappings,
       });
       const mapped = mappings.filter((m) => m.source).length;
-      toast({ title: `Loaded ${fmt(res.rows.length)} rows`, description: `Auto-mapped ${mapped} of ${meta.fields.length} fields.`, tone: "success" });
+      toast({ title: `Loaded ${fmt(res.rows.length)} rows`, description: `${mapped} of ${meta.fields.length} columns matched automatically.`, tone: "success" });
+      // A new file (not a sheet switch) goes straight to mapping.
+      if (!sheet) s.setStep(1);
     } catch (e) {
       toast({ title: `Could not read ${file.name}`, description: (e as Error).message, tone: "danger" });
     } finally {
@@ -71,7 +73,7 @@ export function UploadStep() {
               if (f) void ingest(f);
             }}
             className={clsx(
-              "flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 text-center transition-colors focus-within:ring-2 focus-within:ring-accent/60",
+              "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 text-center transition-colors focus-within:ring-2 focus-within:ring-accent/60",
               s.raw.length ? "py-8" : "py-20",
               over ? "border-accent bg-accent/5" : "border-line-strong bg-surface hover:border-accent/60",
             )}
@@ -86,16 +88,18 @@ export function UploadStep() {
                 e.target.value = "";
               }}
             />
-            <UploadCloud className={clsx("mb-3 size-8", over ? "text-accent" : "text-faint")} aria-hidden />
-            <p className="text-sm font-medium">
-              {busy ? "Reading file…" : s.raw.length ? "Drop a different file to replace this one" : `Drop your ${meta.label.toLowerCase()} export here`}
+            <span className={clsx("mb-4 grid size-14 place-items-center rounded-full", over ? "bg-accent/15 text-accent" : "bg-accent/10 text-accent")}>
+              <UploadCloud className="size-7" aria-hidden />
+            </span>
+            <p className="text-base font-medium">
+              {busy ? "Reading file…" : s.raw.length ? "Drop a new file to replace it" : `Drop your ${meta.label.toLowerCase()} file here`}
             </p>
-            <p className="mt-1 text-xs text-muted">CSV, TSV or Excel. The first row must be column headers. Nothing is written to the database until the final step.</p>
+            <p className="mt-1 text-[13px] text-muted">or <span className="font-medium text-accent">browse</span> · CSV or Excel, headers in the first row</p>
           </label>
 
           {s.fileName && !s.raw.length && (
             <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-              The file was too large to keep across a page refresh. Drop {s.fileName} again; your mapping and {fmt(Object.keys(s.edits).length)} edited rows are kept.
+              Please drop {s.fileName} again (it was too big to keep after a refresh). Your mapping and edits are kept.
             </p>
           )}
 
@@ -129,7 +133,7 @@ export function UploadStep() {
         </div>
 
         <Card className="h-fit">
-          <CardHeader title="Expected columns" description="Any header names work; you map them next." />
+          <CardHeader title="Columns we look for" description="Your headers can be named anything." />
           <CardBody className="space-y-3">
             <ul className="max-h-[420px] space-y-1 overflow-auto text-xs">
               {meta.fields.map((f) => (
@@ -143,15 +147,15 @@ export function UploadStep() {
               ))}
             </ul>
             <Button size="sm" className="w-full" icon={<Download />} onClick={templateCsv}>
-              Download template CSV
+              Download sample CSV
             </Button>
           </CardBody>
         </Card>
       </div>
       <StepFooter
         onNext={() => s.setStep(1)}
-        nextLabel="Map columns"
-        blocked={s.raw.length ? null : "Upload a file to continue"}
+        nextLabel="Next: map columns"
+        blocked={s.raw.length ? null : "Upload a file first"}
       />
     </>
   );

@@ -69,7 +69,7 @@ export function CompanySwitcher() {
         disabled={!meta || busy}
         title={busy ? "Locked while an import or dry run is running" : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 w-56 items-center justify-between gap-2 rounded-md border border-line bg-surface px-2.5 text-[13px] text-fg shadow-sm transition-colors focus-ring disabled:opacity-50"
+        className="flex h-9 w-60 items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-fg shadow-sm transition-colors hover:border-line-strong focus-ring disabled:opacity-50"
       >
         <span className={clsx("truncate", !current && "text-faint")}>
           {current ? current.name : meta ? "Select company" : "Loading companies…"}

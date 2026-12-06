@@ -3,7 +3,8 @@
     python3 scripts/make-template.py        (needs: pip install openpyxl, and npm install)
 
 Writes public/templates/migration-template.xlsx (blank) and public/templates/migration-template-example.xlsx
-(linked sample rows), then runs the example through the real bulk planner (scripts/template.ts check).
+(linked sample rows), then runs the example through the real bulk planner (scripts/template.ts check) and, with
+DATABASE_URL=<local test DB> set, imports it into that DB and rolls back (scripts/template.ts db).
 Re-run after changing any file in src/lib/entities/fields/.
 """
 import json
@@ -24,16 +25,22 @@ TSX = str(ROOT / "node_modules" / ".bin" / "tsx")
 OUT = ROOT / "public" / "templates"  # served at /templates/…, downloaded from the Bulk import page
 LAST_ROW = 5000  # dropdowns and formats cover this many data rows
 TABLE_ROWS = 300  # empty banded rows pre-drawn in each Excel Table; it grows on its own when typed/pasted past
-TABLE_STYLE = "TableStyleMedium2"
+TABLE_STYLE = "TableStyleLight1"  # quiet banding; the header cells carry their own colours
 
-FONT = "Arial"
-NAVY, RED, GOLD, GREY = "1F3864", "C00000", "BF8F00", "595959"
-FILL_KEY = PatternFill("solid", fgColor="FFF2CC")   # Legacy ID: links tabs together
-FILL_REQ = PatternFill("solid", fgColor="F8CBAD")   # required
-FILL_OPT = PatternFill("solid", fgColor="D9E1F2")   # optional
+FONT = "Calibri"
+NAVY, AMBER, SLATE, INK, GREY, LINK = "1C1C3A", "B45309", "E2E5EE", "1E203C", "6B7085", "3B4CCA"
+WHITE = "FFFFFF"
+FILL_KEY = PatternFill("solid", fgColor=AMBER)    # Legacy ID: links tabs together
+FILL_REQ = PatternFill("solid", fgColor=NAVY)     # required
+FILL_OPT = PatternFill("solid", fgColor=SLATE)    # optional
 FILL_TITLE = PatternFill("solid", fgColor=NAVY)
-THIN = Side(style="thin", color="BFBFBF")
+FILL_SOFT = PatternFill("solid", fgColor="F5F6FA")
+THIN = Side(style="thin", color="C9CCD8")
 BOX = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
+UNDER = Border(bottom=Side(style="medium", color=NAVY))
+# Tab colour per import phase, so the order reads at a glance along the sheet tabs.
+PHASE_COLORS = ["2F5597", "4472C4", "7F9FD8", "B4C7E7"]
+WIDTH = {"email": 30, "text": 40, "date": 13, "boolean": 10, "decimal": 13, "int": 9, "phone": 17}
 
 # Required by a row rule rather than `required: true` (see the *ValidateRow functions).
 SOFT_REQUIRED = {"clients": {"firstName"}}
@@ -142,6 +149,22 @@ def note(meta, f):
     return "\n".join(lines)
 
 
+def limit_rule(meta, f):
+    """Excel validation mirroring the importer's hard limits (the DB column sizes). None when there is no limit."""
+    if f["type"] == "decimal":
+        top = f.get("maxValue", 1e15)
+        return DataValidation(type="decimal", operator="between", formula1=str(-top), formula2=str(top)), f"A number up to {top:,}."
+    if f["type"] == "int" and f["key"].lower().endswith("year"):
+        return DataValidation(type="whole", operator="between", formula1="1900", formula2=str(date.today().year + 2)), "A 4-digit year."
+    if f["type"] == "int":
+        return DataValidation(type="whole", operator="between", formula1="-2147483648", formula2="2147483647"), "A whole number."
+    if f["type"] == "date":
+        return DataValidation(type="date", operator="between", formula1="1", formula2="73051"), "A date, YYYY-MM-DD."  # 1900-01-01..2099-12-31
+    if f.get("max"):
+        return DataValidation(type="textLength", operator="lessThanOrEqual", formula1=str(f["max"])), f"Up to {f['max']} characters."
+    return None
+
+
 def letter_of(metas, entity, field):
     cols = columns(metas[entity])
     return get_column_letter([c["key"] for c in cols].index(field) + 1)
@@ -153,131 +176,223 @@ def add_table(ws, name, ncols, last_row):
     ws.add_table(t)  # the table brings its own filter buttons; never also set ws.auto_filter (Excel then "repairs" the file)
 
 
-def data_tab(wb, metas, meta, rows):
+def data_tab(wb, metas, meta, rows, tier):
     ws = wb.create_sheet(meta["key"].title())
-    ws.sheet_properties.tabColor = NAVY
+    ws.sheet_properties.tabColor = PHASE_COLORS[min(tier, len(PHASE_COLORS) - 1)]
     cols = columns(meta)
     heads = [header_text(meta, f) for f in cols]
     assert len(set(heads)) == len(heads), f"{meta['key']}: duplicate headers break the Excel Table"
     for i, f in enumerate(cols, 1):
-        c = ws.cell(row=1, column=i, value=header_text(meta, f))
-        key = f["key"] == meta.get("legacyKey")
-        c.fill = FILL_KEY if key else FILL_REQ if is_required(meta, f) else FILL_OPT
-        c.font = Font(name=FONT, bold=True, color=RED if is_required(meta, f) else "000000")
-        c.alignment = Alignment(vertical="center", wrap_text=True)
+        c = ws.cell(row=1, column=i, value=heads[i - 1])
+        key, req = f["key"] == meta.get("legacyKey"), is_required(meta, f)
+        c.fill = FILL_KEY if key else FILL_REQ if req else FILL_OPT
+        c.font = Font(name=FONT, size=11, bold=True, color=WHITE if key or req else INK)
+        c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True, indent=1)
         c.border = BOX
-        c.comment = Comment(note(meta, f), "Migration template", width=320, height=140)
+        c.comment = Comment(note(meta, f), "Autoworx", width=320, height=140)
         letter = get_column_letter(i)
-        ws.column_dimensions[letter].width = max(12, min(34, len(c.value) + 4))
+        ws.column_dimensions[letter].width = max(WIDTH.get(f["type"], 18), min(36, len(c.value) + 5))
         # Column-wide format, so Excel applies it to whatever is typed; text keeps ZIPs, phones and ids as typed.
         ws.column_dimensions[letter].number_format = FORMAT.get(f["type"], "@")
 
-        dv = None
+        # One validation per cell: a dropdown wins, else the hard limit the database enforces.
         choices = ["Yes", "No"] if f["type"] == "boolean" else CHOICES.get((meta["key"], f["key"]))
         link = LINKS.get((meta["key"], f["key"]))
-        if choices:
-            dv = DataValidation(type="list", formula1='"' + ",".join(choices) + '"')
-        elif link:
-            col = letter_of(metas, *link)
-            dv = DataValidation(type="list", formula1=f"{link[0].title()}!${col}$2:${col}${LAST_ROW}")
-        if dv:
-            dv.errorStyle = "warning"
-            dv.error = "Not in the list. Keep it only if you are sure (the importer will warn or create it)."
-            dv.errorTitle = f["label"]
-            dv.add(f"{letter}2:{letter}{LAST_ROW}")
-            ws.add_data_validation(dv)
+        if choices or link:
+            if choices:
+                dv = DataValidation(type="list", formula1='"' + ",".join(choices) + '"')
+            else:
+                col = letter_of(metas, *link)
+                dv = DataValidation(type="list", formula1=f"{link[0].title()}!${col}$2:${col}${LAST_ROW}")
+            dv.errorStyle = "warning"  # the importer normalises close values (e.g. "Zelle"), so only warn
+            dv.error = "Not in the list. Keep it only if you are sure; it is checked at import."
+            hint = f"Pick from the list{f' (from the {link[0].title()} tab)' if link else ''}."
+        else:
+            rule = limit_rule(meta, f)
+            if not rule:
+                continue
+            dv, hint = rule
+            dv.errorStyle = "stop"  # the database would reject it
+            dv.error = f"Not accepted: {hint}"
+        dv.allow_blank = True
+        dv.errorTitle = f["label"][:32]
+        dv.promptTitle = f["label"][:32]
+        dv.prompt = (hint + (" Required." if req else ""))[:255]
+        dv.showInputMessage = dv.showErrorMessage = True
+        dv.add(f"{letter}2:{letter}{LAST_ROW}")
+        ws.add_data_validation(dv)
 
     for r, row in enumerate(rows, 2):
         for i, f in enumerate(cols, 1):
             c = ws.cell(row=r, column=i, value=row.get(f["key"]))
-            c.font = Font(name=FONT)
+            c.font = Font(name=FONT, size=11, color=INK)
             c.number_format = FORMAT.get(f["type"], "@")
-    ws.row_dimensions[1].height = 32
+    ws.row_dimensions[1].height = 36
     ws.freeze_panes = "B2"
+    ws.sheet_view.zoomScale = 110
+    ws.print_title_rows = "1:1"
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
     add_table(ws, "tbl" + meta["key"].title(), len(cols), max(TABLE_ROWS, len(rows)) + 1)
 
 
-def instructions(wb, metas):
+def instructions(wb, metas, tiers):
     ws = wb.active
     ws.title = "Instructions"
-    ws.sheet_properties.tabColor = GOLD
+    ws.sheet_properties.tabColor = AMBER
     ws.sheet_view.showGridLines = False
-    widths = {"A": 16, "B": 26, "C": 11, "D": 10, "E": 90}
-    for k, v in widths.items():
+    ws.sheet_view.zoomScale = 110
+    for k, v in {"A": 3, "B": 18, "C": 28, "D": 11, "E": 11, "F": 80}.items():
         ws.column_dimensions[k].width = v
     r = 1
 
-    def put(text, *, size=10, bold=False, color="000000", fill=None, col=1):
+    def band(text, size, *, bold=True, color=WHITE, fill=FILL_TITLE, height=None):
+        nonlocal r
+        for col in range(1, 7):
+            ws.cell(row=r, column=col).fill = fill
+        c = ws.cell(row=r, column=2, value=text)
+        c.font = Font(name=FONT, size=size, bold=bold, color=color)
+        c.alignment = Alignment(vertical="center")
+        if height:
+            ws.row_dimensions[r].height = height
+        r += 1
+
+    def heading(text):
+        nonlocal r
+        r += 1
+        for col in range(2, 7):
+            ws.cell(row=r, column=col).border = UNDER
+        c = ws.cell(row=r, column=2, value=text)
+        c.font = Font(name=FONT, size=13, bold=True, color=NAVY)
+        ws.row_dimensions[r].height = 22
+        r += 2
+
+    def line(text, *, col=2, end=6, bold=False, color=INK, height=None, size=11, fill=None):
         nonlocal r
         c = ws.cell(row=r, column=col, value=text)
         c.font = Font(name=FONT, size=size, bold=bold, color=color)
-        c.alignment = Alignment(wrap_text=col == 5 or text is None or len(str(text)) < 120, vertical="top")
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        if end > col:
+            ws.merge_cells(start_row=r, start_column=col, end_row=r, end_column=end)
         if fill:
-            for cc in range(1, 6):
+            for cc in range(col, end + 1):
                 ws.cell(row=r, column=cc).fill = fill
+        if height:
+            ws.row_dimensions[r].height = height
+        r += 1
         return c
 
-    put("AWX Migrator: standard migration workbook", size=16, bold=True, color="FFFFFF", fill=FILL_TITLE); r += 1
-    put("Fill one tab per kind of record, then upload the whole file on the Bulk import page (or one tab at a time in its import wizard).", color=GREY); r += 2
+    band(None, 11, height=10)
+    band("Autoworx data migration workbook", 20, height=34)
+    band("Fill one tab per kind of record, then drop the whole file on the migrator's Bulk import page.", 11, bold=False, color="C9CCE8", height=22)
+    band(None, 11, height=10)
 
-    put("How to fill it in", size=12, bold=True, color=NAVY); r += 1
+    heading("Before you start")
+    callout = line("One workbook per company. Everything in this file goes into the company selected at the top of the migrator, so pick it before uploading.",
+                   bold=True, color=AMBER, height=34, fill=PatternFill("solid", fgColor="FEF3E2"))
+    callout.alignment = Alignment(wrap_text=True, vertical="center", indent=1)
+
+    heading("How to fill it in")
     steps = [
-        "0. ONE WORKBOOK PER COMPANY. Everything in this file is imported into the company selected in the migrator's top bar; select it before uploading.",
-        "1. Keep the tab names and the header row exactly as they are. Do not add rows above the headers.",
-        "2. One record per row. Delete or leave empty any tab you are not migrating. Extra columns of your own are ignored.",
-        "3. Legacy ID (yellow) is the record's id from the old system. Fill it on every row, unique per record. Other tabs use it to link records.",
-        "4. Link records by those ids: Vehicles.Client legacy ID = Clients.Legacy ID, Invoices.Vehicle legacy ID = Vehicles.Legacy ID, Payments.Invoice number = Invoices.Invoice number.",
-        "5. Invoices & estimates: ONE ROW PER LINE ITEM. Repeat the invoice number (and client/vehicle) on each line; dates, status, tax and totals are read from the invoice's first row.",
-        "6. Dates as YYYY-MM-DD. Money as plain numbers (120 or 120.50); $ and commas are tolerated. Phones in any format; they are stored as digits.",
-        "7. If you import Payments, leave Invoices.Amount paid empty: the invoice's paid total is recalculated from the payment rows.",
-        "8. Dropdowns suggest the expected values; a value outside the list is allowed but checked at import.",
-        "9. Always run the dry run first: it shows every error per cell before anything is written, and committed runs can be rolled back.",
+        ("Keep the layout", "Keep the tab names and header row exactly as they are. Don't add rows above the headers. Extra columns of your own are ignored."),
+        ("One record per row", "Leave empty any tab you are not migrating."),
+        ("Legacy ID", "The record's id in the old system (amber header). Fill it on every row, unique per record. Other tabs use it to link records."),
+        ("Linking", "Vehicles › Client legacy ID = Clients › Legacy ID. Invoices › Vehicle legacy ID = Vehicles › Legacy ID. Payments › Invoice number = Invoices › Invoice number. The dropdowns offer the ids you already entered."),
+        ("Invoices", "ONE ROW PER LINE ITEM. Repeat the invoice number (and client / vehicle) on each line; dates, status, tax and totals are read from the invoice's first row."),
+        ("Formats", "Dates as YYYY-MM-DD. Money as plain numbers (120 or 120.50). Phones in any format; they are stored as digits."),
+        ("Payments", "If you import Payments, leave Invoices › Amount paid empty: it is recalculated from the payment rows."),
+        ("Checks", "Excel blocks values the database cannot store (too long, too large, not a date). Dropdowns suggest the expected values."),
+        ("Test first", "The migrator always runs a test import first and shows every problem before anything is saved. Imports can be undone."),
     ]
-    for s in steps:
-        put(s, col=1); ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=5); ws.row_dimensions[r].height = 28; r += 1
+    for i, (title, body) in enumerate(steps, 1):
+        n = ws.cell(row=r, column=2, value=f"{i}.  {title}")
+        n.font = Font(name=FONT, size=11, bold=True, color=NAVY)
+        n.alignment = Alignment(vertical="top")
+        line(body, col=3, height=32 if len(body) > 110 else 18)
+
+    heading("Header colours")
+    for fill, color, label, text in [
+        (FILL_KEY, WHITE, "Legacy ID", "The record's id in the old system. Fill on every row."),
+        (FILL_REQ, WHITE, "Required *", "The row is rejected without it."),
+        (FILL_OPT, INK, "Optional", "Fill it when you have it."),
+    ]:
+        c = ws.cell(row=r, column=2, value=label)
+        c.fill, c.font, c.border = fill, Font(name=FONT, bold=True, color=color), BOX
+        c.alignment = Alignment(vertical="center", indent=1)
+        line(text, col=3)
+    line("Tip: hover a header (or select a cell) to see its rules.", color=GREY, size=10)
+
+    heading("Import order (Bulk import follows it automatically)")
+    for i, h in enumerate(["Tab", "What it holds", "", "Needs", "Duplicates are matched by"], 2):
+        c = ws.cell(row=r, column=i, value=h or None)
+        c.font = Font(name=FONT, bold=True, color=WHITE)
+        c.fill = FILL_TITLE
+    ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=4)
     r += 1
+    for i, m in enumerate(metas.values()):
+        fill = FILL_SOFT if i % 2 else None
+        name = ws.cell(row=r, column=2, value=f"{i + 1}. {m['key'].title()}")
+        name.font = Font(name=FONT, bold=True, color=LINK, underline="single")
+        name.hyperlink = f"#'{m['key'].title()}'!A2"  # click to jump to the tab
+        vals = {3: m["description"], 5: ", ".join(d.title() for d in m["dependsOn"]) or "—", 6: m["matchHint"]}
+        for col, v in vals.items():
+            c = ws.cell(row=r, column=col, value=v)
+            c.font = Font(name=FONT, size=10, color=INK)
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=4)
+        for col in range(2, 7):
+            ws.cell(row=r, column=col).alignment = Alignment(wrap_text=True, vertical="top")
+            if fill:
+                ws.cell(row=r, column=col).fill = fill
+        ws.row_dimensions[r].height = 30
+        r += 1
 
-    put("Header colours", size=12, bold=True, color=NAVY); r += 1
-    for fill, label in [(FILL_KEY, "Legacy ID: the record's id in the old system (fill on every row)"), (FILL_REQ, "Required (red text, marked *): the row fails without it"), (FILL_OPT, "Optional: fill when you have it")]:
-        ws.cell(row=r, column=1).fill = fill
-        put(label, col=2); ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=5); r += 1
-    put("Hover a header cell to see its rules.", color=GREY); r += 2
-
-    put("Import order (the bulk importer follows it automatically)", size=12, bold=True, color=NAVY); r += 1
-    for i, m in enumerate(metas.values(), 1):
-        deps = ", ".join(d.title() for d in m["dependsOn"]) or "nothing"
-        c = put(f"{i}. {m['key'].title()}", bold=True, color="0563C1")
-        c.hyperlink = f"#'{m['key'].title()}'!A2"  # click to jump to the tab
-        put(f"{m['description']}  Needs: {deps}.  Duplicates: {m['matchHint']}", col=2)
-        ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=5); ws.row_dimensions[r].height = 42; r += 1
-    r += 1
-
-    put("Column reference", size=12, bold=True, color=NAVY); r += 1
+    heading("Column reference")
     ref_top = r
-    for i, h in enumerate(["Tab", "Column", "Required", "Type", "Rules"], 1):
-        c = ws.cell(row=r, column=i, value=h)
-        c.font = Font(name=FONT, bold=True, color="FFFFFF")
+    for i, h in enumerate(["Tab", "Column", "Required", "Type", "Rules"], 2):
+        ws.cell(row=r, column=i, value=h)
     r += 1
     for m in metas.values():
         for f in columns(m):
             vals = [m["key"].title(), header_text(m, f).rstrip(" *"), "Yes" if is_required(m, f) else "", f["type"], note(m, f).replace("\n", " ")]
-            for i, v in enumerate(vals, 1):
+            for i, v in enumerate(vals, 2):
                 c = ws.cell(row=r, column=i, value=v)
-                c.font = Font(name=FONT, size=9, bold=i == 2)
+                c.font = Font(name=FONT, size=10, bold=i == 3, color=INK)
                 c.alignment = Alignment(wrap_text=True, vertical="top")
             r += 1
-    t = Table(displayName="tblColumnReference", ref=f"A{ref_top}:E{r - 1}")
-    t.tableStyleInfo = TableStyleInfo(name="TableStyleLight9", showRowStripes=True)
+    t = Table(displayName="tblColumnReference", ref=f"B{ref_top}:F{r - 1}")
+    t.tableStyleInfo = TableStyleInfo(name="TableStyleMedium15", showRowStripes=True)
     ws.add_table(t)
-    ws.freeze_panes = "A3"
+    ws.page_setup.orientation = "portrait"
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+
+def tier_of(metas):
+    """Import phase per entity: 0 without dependencies, else 1 + the deepest dependency (same rule as the app)."""
+    out = {}
+
+    def t(k):
+        if k not in out:
+            deps = [d for d in metas[k]["dependsOn"] if d in metas and d != k]
+            out[k] = 1 + max(map(t, deps)) if deps else 0
+        return out[k]
+
+    for k in metas:
+        t(k)
+    return out
 
 
 def build(path, with_examples):
     metas = {m["key"]: m for m in json.loads(run_tsx("fields"))}
+    tiers = tier_of(metas)
     wb = Workbook()
-    instructions(wb, metas)
+    wb.properties.title = "Autoworx data migration workbook"
+    wb.properties.creator = "Autoworx"
+    instructions(wb, metas, tiers)
     for key, meta in metas.items():
-        data_tab(wb, metas, meta, EXAMPLES[key] if with_examples else [])
+        data_tab(wb, metas, meta, EXAMPLES[key] if with_examples else [], tiers[key])
     wb.save(path)
     print(f"wrote {path.relative_to(ROOT)}")
 
@@ -289,5 +404,7 @@ if __name__ == "__main__":
     build(example, with_examples=True)
     try:
         print(run_tsx("check", str(example)), end="")
+        # Imports the example into a local test DB and rolls back (skipped unless DATABASE_URL is localhost).
+        print(run_tsx("db", str(example)), end="")
     except subprocess.CalledProcessError as e:
         sys.exit(f"{e.stdout}\nTEMPLATE CHECK FAILED:\n{e.stderr}")

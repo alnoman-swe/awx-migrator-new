@@ -67,7 +67,10 @@ file `public/templates/migration-template.xlsx`)
 (one tab per entity, in import order, with headers that auto-map 1:1, dropdowns and an Instructions tab;
 `public/templates/migration-template-example.xlsx` shows it filled in). Upload the whole file on the Bulk import
 page. `npm run template` regenerates both from the field definitions (needs `pip install openpyxl`) and
-checks the example through the real bulk planner; re-run it after changing `src/lib/entities/fields/`.
+checks the example through the real bulk planner; with `DATABASE_URL` set to the local test DB
+(`DATABASE_URL=postgresql://postgres:postgres@localhost:55432/awx_migrate npm run template`) it also imports the example into
+that DB and rolls it back, proving every column is accepted by the schema. `TEMPLATE_DB=1 npm run template` does the same against
+the (test) `DATABASE_URL` in `.env`; `TEMPLATE_COMPANY=<id>` picks the company (default: lowest id). Re-run it after changing `src/lib/entities/fields/`.
 
 1. **Vendors** – `companyName` (required), contact `name`, `email`, `phone`, address fields, `notes`.
    Duplicate: same company name (case/space-insensitive).

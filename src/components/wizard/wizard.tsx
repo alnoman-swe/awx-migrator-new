@@ -3,7 +3,6 @@
 import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { EntityKey } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useImport } from "@/store/import-store";
@@ -42,8 +41,7 @@ export function ImportWizard({ entity, dbTarget }: { entity: EntityKey; dbTarget
         </>
       }
     >
-      The uploaded file, mapping and every cell edit for this entity will be cleared from this browser tab.
-      Nothing in the database changes.
+      Your file, mapping and edits will be cleared. The database is not touched.
     </Dialog>
   </Body></DbTargetContext.Provider>;
 }
@@ -53,19 +51,13 @@ function Body({ step, fileName, onReset, children }: { step: number; fileName: s
   return (
     <div className="flex min-h-full flex-col">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-end justify-between gap-3 px-4 pb-3 pt-5">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-6">
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold tracking-tight">Import {meta.label.toLowerCase()}</h1>
-            <p className="mt-0.5 max-w-2xl text-xs text-muted">{meta.description}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-              {meta.dependsOn.length > 0 && (
-                <>
-                  Import first:
-                  {meta.dependsOn.map((d) => <Badge key={d}>{d}</Badge>)}
-                </>
-              )}
-              <span className="text-faint">Duplicates: {meta.matchHint}</span>
-            </div>
+            <h1 className="text-xl font-semibold tracking-tight">Import {meta.label.toLowerCase()}</h1>
+            <p className="mt-0.5 max-w-2xl text-[13px] text-muted">
+              {meta.description}
+              {meta.dependsOn.length > 0 && <span className="text-faint"> · Import {meta.dependsOn.join(", ")} first.</span>}
+            </p>
           </div>
           {fileName && (
             <Button variant="ghost" size="sm" icon={<RotateCcw />} onClick={onReset}>

@@ -19,7 +19,7 @@ import { validateRows } from "@/lib/validate";
 
 export type Cell = MappedRow[string];
 export type Counts = RunRecord["counts"];
-export const STEPS = ["Upload", "Map", "Review & fix", "Dry run", "Commit"] as const;
+export const STEPS = ["Upload", "Match columns", "Review", "Test run", "Import"] as const;
 
 export interface DryRunState {
   results: RowResult[];

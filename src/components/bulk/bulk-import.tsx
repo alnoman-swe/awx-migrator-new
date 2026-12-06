@@ -7,7 +7,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useCompany } from "@/components/shell/company-store";
 import { useMeta } from "@/components/shell/use-meta";
-import { BulkChat } from "./bulk-chat";
+import { BulkDrop } from "./bulk-drop";
 import { BulkPlan } from "./bulk-plan";
 import { issuesOf, useBulk } from "./bulk-store";
 
@@ -28,28 +28,27 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
   const reviewed = !busy && !otherCompany && phases.includes("checked") && phases.every((p) => p === "checked" || p === "waiting");
   const sum = (k: "created" | "skipped" | "error") => active.reduce((n, s) => n + (runs[s.id]?.counts?.[k] ?? 0), 0);
   const waiting = active.filter((s) => runs[s.id]?.phase === "waiting");
-  const blocked = companyId === null ? "Pick a target company in the top bar" : !active.length ? "Nothing to import yet" : null;
+  const blocked = companyId === null ? "Pick a company at the top" : !active.length ? "Nothing to import yet" : null;
 
   return (
-    <div className="space-y-4">
-      <TemplateBar company={companyId === null ? null : nameOf(companyId)} />
-      <BulkChat />
+    <div className="space-y-5">
+      {!steps.length && <TemplateBar company={companyId === null ? null : nameOf(companyId)} />}
+      <BulkDrop />
       {steps.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            {dbTarget}
-            <Badge>{active.length} tabs · {total.toLocaleString()} rows</Badge>
-            {bad > 0 && <Badge tone="warning">{bad} rows will be skipped as errors unless fixed</Badge>}
+            <span className="text-[13px] font-medium text-fg">{active.length} tabs · {total.toLocaleString()} rows</span>
+            {bad > 0 && <Badge tone="warning">{bad} rows have errors (will be skipped)</Badge>}
             {blocked && <Badge tone="danger">{blocked}</Badge>}
-            {otherCompany && <Badge tone="danger">Results below are for {nameOf(runCompany)}, not {nameOf(companyId)}. Run the dry run again.</Badge>}
+            {otherCompany && <Badge tone="danger">Tested for {nameOf(runCompany)}, not {nameOf(companyId)}. Test again.</Badge>}
           </div>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" icon={<Trash2 />} disabled={busy} onClick={clear}>Clear</Button>
-            <Button size="sm" icon={<FlaskConical />} loading={busy} disabled={!!blocked} onClick={() => companyId && run("dry", companyId)}>
-              Dry run
+            <Button variant="ghost" icon={<Trash2 />} disabled={busy} onClick={clear}>Clear</Button>
+            <Button icon={<FlaskConical />} loading={busy} disabled={!!blocked} onClick={() => companyId && run("dry", companyId)}>
+              1. Test run
             </Button>
-            <Button variant="primary" size="sm" icon={<Rocket />} disabled={!!blocked || !reviewed} title={reviewed ? undefined : "Run the dry run first and review the results"} onClick={() => setConfirm(true)}>
-              Approve &amp; migrate
+            <Button variant="primary" icon={<Rocket />} disabled={!!blocked || !reviewed} title={reviewed ? undefined : "Do a test run first"} onClick={() => setConfirm(true)}>
+              2. Import
             </Button>
           </div>
         </div>
@@ -58,7 +57,7 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="Approve and migrate into the database?"
+        title={`Import ${total.toLocaleString()} rows?`}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button>
@@ -66,15 +65,16 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
           </>
         }
       >
-        <div className="space-y-2">
-          <div>{dbTarget}</div>
-          <p>Target company: <b>{nameOf(companyId)}</b> (#{companyId}). The dry run was checked against this same company. Tabs run in order: {active.map((s) => s.tab).join(" → ")}.</p>
-          <p>Records already in AutoWorx are matched and skipped, never duplicated. Rows with errors are skipped and listed so you can fix and re-upload them. Each tab becomes a run you can roll back from Run history.</p>
-          <p>
-            Dry run result: <b>{sum("created").toLocaleString()}</b> would be added, <b>{sum("skipped").toLocaleString()}</b> already exist (skipped),{" "}
-            <b className={sum("error") ? "text-danger" : undefined}>{sum("error").toLocaleString()}</b> with errors (skipped).
-          </p>
-          {waiting.length > 0 && <p className="text-warning">Not previewed because they depend on earlier tabs: {waiting.map((s) => s.tab).join(", ")}. They are checked row by row during the import.</p>}
+        <div className="space-y-3">
+          <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 rounded-lg border border-line bg-surface-2/50 p-3 text-[13px]">
+            <dt className="text-muted">Company</dt><dd><b>{nameOf(companyId)}</b> (#{companyId})</dd>
+            <dt className="text-muted">Database</dt><dd className="min-w-0">{dbTarget}</dd>
+            <dt className="text-muted">New</dt><dd className="tnum">{sum("created").toLocaleString()}</dd>
+            <dt className="text-muted">Already exist</dt><dd className="tnum">{sum("skipped").toLocaleString()} <span className="text-faint">(kept, not duplicated)</span></dd>
+            <dt className="text-muted">With errors</dt><dd className={sum("error") ? "tnum text-danger" : "tnum"}>{sum("error").toLocaleString()} <span className="text-faint">(skipped)</span></dd>
+          </dl>
+          {waiting.length > 0 && <p className="text-xs text-warning">{waiting.map((s) => s.tab).join(", ")} couldn&apos;t be tested ahead (they depend on earlier tabs) and will be checked during the import.</p>}
+          <p className="text-xs text-muted">You can undo each tab later from History.</p>
         </div>
       </Dialog>
     </div>
@@ -85,22 +85,19 @@ export function BulkImport({ dbTarget }: { dbTarget: ReactNode }) {
 function TemplateBar({ company }: { company: string | null }) {
   const file = `AWX migration${company ? ` - ${company.replace(/[\\/:*?"<>|]/g, "")}` : ""}.xlsx`;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/20 bg-accent/5 px-5 py-4">
       <div className="flex items-center gap-3 text-[13px]">
-        <FileSpreadsheet className="size-5 shrink-0 text-accent" aria-hidden />
+        <FileSpreadsheet className="size-6 shrink-0 text-accent" aria-hidden />
         <div>
-          <div className="font-medium">Standard migration template</div>
-          <div className="text-xs text-muted">
-            One workbook per company: a tab per record type, headers that map automatically, dropdowns and instructions. Fill it, then drop it below.
-            {company ? <> This copy is for <b className="text-fg">{company}</b>.</> : " Pick the company in the top bar first."}
-          </div>
+          <div className="font-medium">New shop? Start with our template</div>
+          <div className="text-xs text-muted">Fill in one tab per data type, then drop the file below.</div>
         </div>
       </div>
       <div className="flex gap-2">
-        <a className={buttonClass("ghost", "sm")} href="/templates/migration-template-example.xlsx" download="AWX migration - example.xlsx">
-          Example
+        <a className={buttonClass("ghost")} href="/templates/migration-template-example.xlsx" download="AWX migration - example.xlsx">
+          See example
         </a>
-        <a className={buttonClass("primary", "sm")} href="/templates/migration-template.xlsx" download={file}>
+        <a className={buttonClass("primary")} href="/templates/migration-template.xlsx" download={file}>
           <Download aria-hidden />
           Download template
         </a>

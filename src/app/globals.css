@@ -5,18 +5,18 @@
 @layer base {
   :root {
     color-scheme: light;
-    --canvas: 244 245 250;
+    --canvas: 247 247 251;
     --surface: 255 255 255;
-    --surface-2: 240 241 247;
-    --line: 230 231 240;
-    --line-strong: 208 210 224;
-    --fg: 36 38 72;
-    --muted: 100 104 132;
-    --faint: 150 154 176;
+    --surface-2: 243 244 249;
+    --line: 233 234 242;
+    --line-strong: 212 214 228;
+    --fg: 30 32 60;
+    --muted: 98 102 128;
+    --faint: 152 156 178;
     --accent: 214 72 128;
     --accent-fg: 255 255 255;
-    --sidebar: 40 40 82;
-    --sidebar-2: 54 54 104;
+    --sidebar: 28 28 58;
+    --sidebar-2: 44 44 86;
     --success: 46 140 100;
     --warning: 190 124 40;
     --danger: 200 70 80;

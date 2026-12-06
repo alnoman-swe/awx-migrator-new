@@ -3,7 +3,7 @@ import { RowError } from "@/lib/types";
 import { splitName } from "@/lib/transform";
 import { leadsFields, leadsInfo, leadsValidateRow } from "./fields/leads";
 import { findColumn, findOrCreateTag } from "./lookups";
-import { cell, cellDate, definedOnly, digitsOnly, findClientId, normalizePhone, pick, resolveClientOptional } from "./resolve";
+import { cell, cellDate, definedOnly, digitsOnly, findClientId, normalizePhone, pick, resolveClient } from "./resolve";
 
 async function existingLead(ctx: ImportContext, legacyId: string | null, email: string | null, phone: string | null, createdAt?: Date) {
   const mapped = legacyId ? ctx.idMap.get("leads", legacyId) : undefined;
@@ -25,7 +25,7 @@ async function existingLead(ctx: ImportContext, legacyId: string | null, email: 
 
 async function linkClient(ctx: ImportContext, row: IndexedRow, leadId: number, name: string, email: string | null, phone: string | null) {
   const ref = cell(row.data, "clientRef");
-  if (ref) return resolveClientOptional(ctx, { legacyId: ref }, row.index, "clientRef");
+  if (ref) return resolveClient(ctx, { legacyId: ref, email, phone }, row.index, "clientRef");
   const found = await findClientId(ctx, { email, phone });
   if (found !== null) return found;
   const { first, last } = splitName(name);

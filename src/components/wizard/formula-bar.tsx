@@ -44,7 +44,7 @@ export function FormulaBar({
       )}
       {dbError && (!dbError.field || dbError.field === field.key) && (
         <span className="flex shrink-0 items-center gap-1 text-danger">
-          <Database className="size-3.5" /> Dry run: {dbError.message}
+          <Database className="size-3.5" /> Test run: {dbError.message}
         </span>
       )}
       {edited && (

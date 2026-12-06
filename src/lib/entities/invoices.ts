@@ -8,7 +8,7 @@ import { invoicesFields, invoicesInfo, invoicesValidateRow, normalizeInvoiceType
 import { assertMoney, cellDate, computeMoney, findExistingInvoice, newInvoiceId, noonUtc, placeInvoice } from "./invoice-header";
 import { cents, createItems, parseLine, type InvoiceLine } from "./invoice-items";
 import { findOrCreateStatus } from "./lookups";
-import { resolveClientOptional, resolveVehicle } from "./resolve";
+import { findClientId, resolveClientOptional, resolveVehicle } from "./resolve";
 import { cellNum, cellStr } from "./services";
 
 function typeOf(row: IndexedRow) {
@@ -20,12 +20,14 @@ function typeOf(row: IndexedRow) {
 async function parties(ctx: ImportContext, { data: d, index }: IndexedRow) {
   const ref = { legacyId: cellStr(d, "clientRef"), email: cellStr(d, "clientEmail"), phone: cellStr(d, "clientPhone"), name: cellStr(d, "clientName") };
   const field = ["clientRef", "clientEmail", "clientPhone", "clientName"].find((k) => cellStr(d, k)) ?? "clientRef";
-  let clientId = await resolveClientOptional(ctx, ref, index, field);
+  let clientId = await findClientId(ctx, ref);
   const vehicleId = await resolveVehicle(ctx, { legacyId: cellStr(d, "vehicleRef"), vin: cellStr(d, "vin"), clientId }, index, cellStr(d, "vehicleRef") ? "vehicleRef" : "vin");
   if (!clientId && vehicleId) {
     const v = await ctx.tx.vehicle.findFirst({ where: { id: vehicleId, companyId: ctx.companyId }, select: { clientId: true } });
     clientId = v?.clientId ?? null;
   }
+  // Client given but found neither directly nor via the vehicle: fail with the clear message.
+  if (!clientId) await resolveClientOptional(ctx, ref, index, field);
   const touched = [...Object.values(ref), cellStr(d, "vehicleRef"), cellStr(d, "vin")].some(Boolean);
   return { clientId, vehicleId, touched };
 }

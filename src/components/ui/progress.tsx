@@ -30,10 +30,10 @@ export function Progress({
       aria-valuemax={max}
       aria-valuenow={value}
       aria-label={label}
-      className={clsx("h-1 w-full overflow-hidden bg-surface-2", className)}
+      className={clsx("h-1.5 w-full overflow-hidden rounded-full bg-surface-2", className)}
     >
       <div
-        className={clsx("h-full transition-[width] duration-300 ease-out", bars[tone])}
+        className={clsx("h-full rounded-full transition-[width] duration-300 ease-out", bars[tone])}
         style={{ width: `${pct}%` }}
       />
     </div>

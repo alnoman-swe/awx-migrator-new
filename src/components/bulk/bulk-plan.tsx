@@ -44,13 +44,13 @@ function Status({ run }: { run?: StepRun }) {
   if (run.phase === "waiting") return <span className="text-xs text-muted">{run.message}</span>;
   if (run.phase === "failed") return <span className="text-xs text-danger">{run.message}</span>;
   const c = run.counts;
-  const verb = run.phase === "checked" ? "would add" : "added";
+  const verb = run.phase === "checked" ? "new" : "added";
   return (
     <div className="flex flex-wrap gap-1">
       <Badge tone="success">{c?.created ?? 0} {verb}</Badge>
-      <Badge tone="info">{c?.skipped ?? 0} matched</Badge>
+      <Badge tone="info">{c?.skipped ?? 0} exist</Badge>
       {!!c?.updated && <Badge>{c.updated} updated</Badge>}
-      {!!c?.error && <Badge tone="danger">{c.error} errors</Badge>}
+      {!!c?.error && <Badge tone="danger">{c.error} failed</Badge>}
     </div>
   );
 }
@@ -69,26 +69,26 @@ function Row({ step }: { step: Step }) {
   return (
     <>
       <tr className="border-t border-line align-top">
-        <td className="px-3 py-2">
+        <td className="px-4 py-2.5">
           <div className="font-medium">{step.tab}</div>
           <div className="text-xs text-muted">{step.note}</div>
         </td>
-        <td className="px-3 py-2">
+        <td className="px-4 py-2.5">
           <Select value={step.entity ?? ""} onChange={(v) => setEntity(step.id, (v || null) as EntityKey | null)} options={OPTIONS} aria-label={`Entity for ${step.tab}`} disabled={busy} className="w-44" />
         </td>
-        <td className="px-3 py-2 tnum">{step.rows.length.toLocaleString()}</td>
-        <td className="px-3 py-2">
+        <td className="px-4 py-2.5 tnum">{step.rows.length.toLocaleString()}</td>
+        <td className="px-4 py-2.5">
           {step.entity && (
             <button type="button" className="text-xs text-accent hover:underline" onClick={() => setOpen(!open)}>
-              {mapped.length} fields mapped
+              {mapped.length} matched
             </button>
           )}
         </td>
-        <td className="px-3 py-2">
-          {step.entity && (issues.badRows ? <Badge tone="danger">{issues.badRows} rows need fixing</Badge> : <Badge tone="success">Ready</Badge>)}
+        <td className="px-4 py-2.5">
+          {step.entity && (issues.badRows ? <Badge tone="danger">{issues.badRows} to fix</Badge> : <Badge tone="success">Ready</Badge>)}
         </td>
-        <td className="px-3 py-2"><Status run={run} /></td>
-        <td className="px-3 py-2">
+        <td className="px-4 py-2.5"><Status run={run} /></td>
+        <td className="px-4 py-2.5">
           {step.entity && (
             <div className="flex flex-wrap justify-end gap-1">
               {ai && (
@@ -106,7 +106,7 @@ function Row({ step }: { step: Step }) {
       </tr>
       {open && (
         <tr className="bg-surface-2/40">
-          <td colSpan={7} className="px-3 py-2 text-xs">
+          <td colSpan={7} className="px-4 py-2.5 text-xs">
             {mapped.map((m) => (
               <span key={m.field} className="mr-3 inline-block">
                 <b>{m.field}</b> ← {m.source ?? `"${m.constant}"`}
@@ -122,7 +122,7 @@ function Row({ step }: { step: Step }) {
             {errors.slice(0, 5).map((r) => (
               <div key={r.index}>{Object.values(step.rows[r.index] ?? {})[0]}: {r.message}</div>
             ))}
-            {errors.length > 5 && <div>…and {errors.length - 5} more (download Problems)</div>}
+            {errors.length > 5 && <div>…and {errors.length - 5} more (click Problems to download)</div>}
           </td>
         </tr>
       )}
@@ -134,11 +134,11 @@ export function BulkPlan() {
   const steps = useBulk((s) => s.steps);
   if (!steps.length) return null;
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+    <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
       <table className="w-full text-[13px]">
-        <thead className="text-left text-xs text-muted">
+        <thead className="bg-surface-2/60 text-left text-xs text-muted">
           <tr>
-            {["Tab", "Import as", "Rows", "Mapping", "Check", "Result", ""].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}
+            {["Tab", "Import as", "Rows", "Columns", "Data", "Result", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}
           </tr>
         </thead>
         <tbody>{steps.map((s) => <Row key={s.id} step={s} />)}</tbody>

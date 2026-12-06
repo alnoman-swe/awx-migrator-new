@@ -167,3 +167,22 @@ test("invoices + payments end to end", async () => {
     await assert.rejects(paymentsEntity.importBatch(c, rows({ invoiceRef: "NOPE-1", amount: 5 })), RowError);
   });
 });
+
+test("invoice relations: fall back through vehicle, reject client/vehicle mismatch", async () => {
+  await inTx(async (mk) => {
+    const c = mk("skip");
+    const t = Date.now();
+    const owner = await c.tx.client.create({ data: { firstName: "Owner", email: `own-${t}@example.com`, companyId: 1 } });
+    const other = await c.tx.client.create({ data: { firstName: "Other", email: `oth-${t}@example.com`, companyId: 1 } });
+    const vin = `VIN${t}`;
+    await c.tx.vehicle.create({ data: { vin, clientId: owner.id, companyId: 1 } });
+
+    const r = await invoicesEntity.importBatch(c, rows({ legacyId: `FB-${t}`, clientRef: "missing-legacy", vin, serviceName: "x" }));
+    assert.equal((await c.tx.invoice.findUniqueOrThrow({ where: { id: String(r[0].id) } })).clientId, owner.id, "unknown client ref resolves via the vehicle's owner");
+
+    await assert.rejects(
+      invoicesEntity.importBatch(c, rows({ legacyId: `MM-${t}`, clientEmail: other.email, vin, serviceName: "x" })),
+      (e) => e instanceof RowError && /belongs to client/.test(e.message),
+    );
+  });
+});

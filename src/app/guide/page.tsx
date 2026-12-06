@@ -9,21 +9,21 @@ export const metadata: Metadata = { title: "Guide" };
 export const dynamic = "force-dynamic";
 
 const steps = [
-  ["Upload", "Pick the entity in the sidebar (go in the numbered order) and drop the CSV/XLSX export from the old software."],
-  ["Map", "Match each Autoworx field to a column in your file. Auto-map handles normal headers. Pick a clean-up (e.g. split a full name, keep phone digits) or a default for empty cells. Save the mapping as a template to reuse it for the next shop."],
-  ["Review & fix", "Every cell is validated live. Red = will fail, yellow = warning (imports fine). Edit cells inline, bulk edit, exclude rows, or download the errors as CSV."],
-  ["Dry run", "The real import runs inside a database transaction that is rolled back. You get the exact database errors with zero changes. Always do this before committing."],
-  ["Commit", "Choose what to do with duplicates (skip / update / create) and what to do with bad rows (skip them or stop). Rows are written in batches and journaled."],
-  ["Roll back if needed", "Run history → open a run → Roll back. Undo newest runs first (payments before invoices before clients)."],
+  ["Upload", "Pick a data type in the sidebar (top to bottom) and drop the file from the old software. Or use Bulk import for a whole workbook."],
+  ["Match columns", "Most columns match automatically. Fix any that didn't, or try Map with Claude for odd headers. Save it as a template to reuse."],
+  ["Review", "Red cells will fail, yellow is just a warning. Click a cell to edit it, or skip the bad rows."],
+  ["Test run", "We try the import against the real database and undo it, so you see real problems without saving anything. This starts on its own."],
+  ["Import", "Saves the rows. Choose what happens with records that already exist and with rows that fail."],
+  ["Undo if needed", "History → open the run → Roll back. Undo the newest imports first (payments before invoices before clients)."],
 ];
 
 const aiDoes = [
-  ["Map with Claude", "Map step", "Reads your column headers and up to 8 sample rows, then suggests which column feeds each field and which clean-up to apply. Best when headers are cryptic (\"CUST_NM1\", \"Tel#2\") or one column holds several values. Changed fields are highlighted, and Claude adds notes explaining its choices."],
-  ["Fix with Claude", "Review & fix step", "Sends the rows that have errors (50 at a time, up to 500) with their error messages. Claude proposes corrected values: reformatting dates, fixing typo'd emails, splitting \"2015 Honda Civic\", normalising payment types. You see old → new with a reason for each and tick which to apply."],
+  ["Map with Claude", "Match columns step", "Reads your column headers and up to 8 sample rows, then suggests which column feeds each field and which clean-up to apply. Best when headers are cryptic (\"CUST_NM1\", \"Tel#2\") or one column holds several values. Changed fields are highlighted, and Claude adds notes explaining its choices."],
+  ["Fix with Claude", "Review step", "Sends the rows that have errors (50 at a time, up to 500) with their error messages. Claude proposes corrected values: reformatting dates, fixing typo'd emails, splitting \"2015 Honda Civic\", normalising payment types. You see old → new with a reason for each and tick which to apply."],
 ];
 
 const aiNever = [
-  "It never writes to the database. Only the normal dry run / commit does, after you approve.",
+  "It never writes to the database. Only the normal import does, after you confirm.",
   "It cannot run code. It can only pick from a fixed list of fields, clean-ups and cell values, and every answer is validated.",
   "It sees data only when you click one of the two buttons: headers plus 8 rows, or the erroring rows. Nothing else leaves this machine.",
   "It cannot invent missing data. If a row has no customer name at all, you still have to supply it or exclude the row.",
@@ -34,12 +34,12 @@ export default function GuidePage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-6 py-8">
       <PageHeader
-        title="How to use the migrator"
-        description="Moves a shop's data from its old software into Autoworx, one entity at a time, with a safe preview before anything is written."
+        title="Guide"
+        description="How to move a shop's data into Autoworx, safely."
       />
 
       <Card>
-        <CardHeader title="The workflow, per entity" description="Repeat for each entity in the sidebar, top to bottom. Later ones (vehicles, invoices) look up records created by earlier ones (clients)." />
+        <CardHeader title="The steps" description="Repeat for each data type, top to bottom. Later ones (vehicles, invoices) link to earlier ones (clients)." />
         <CardBody>
           <ol className="space-y-3">
             {steps.map(([t, b], i) => (
@@ -100,7 +100,7 @@ export default function GuidePage() {
           <ul className="list-disc space-y-1 pl-4 text-xs leading-5 text-muted">
             <li>Check the database badge top-right: green <em>Local</em> is the test DB, red <em>PRODUCTION?</em> means real data.</li>
             <li>Check the company selector top-left. Every row is written to that company only.</li>
-            <li>Dry run must show 0 failed rows, or rows you are happy to skip.</li>
+            <li>The test run should show 0 failed rows, or only rows you are happy to skip.</li>
             <li>Not sure? Commit, check the platform, and <Link href="/runs" className="text-accent hover:underline">roll back</Link> if it looks wrong.</li>
           </ul>
         </CardBody>

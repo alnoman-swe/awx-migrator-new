@@ -1,17 +1,9 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, Info } from "lucide-react";
+import { Check } from "lucide-react";
 import { isStale, STEPS, useImport } from "@/store/import-store";
 import { fmt, reachable, nRows, unmappedRequired, useErrorIndex, useMeta } from "./derive";
-
-const HELP = [
-  "Drop the CSV or Excel export from the old shop software. Nothing is sent to the database yet.",
-  "Tell the migrator which of your columns feeds each Autoworx field. Auto-map guesses from header names; load a saved template, or ask Claude if headers are unusual.",
-  "Red cells will fail. Click a cell to edit it, use Bulk edit for many rows, exclude rows you don't want, or let Claude propose fixes. Warnings are fine to import.",
-  "Runs the real import inside a transaction and rolls it back. You see exact database errors, and nothing is saved.",
-  "Writes the rows for real, in batches. Every run is recorded and can be rolled back from Run history.",
-];
 
 export function Stepper() {
   const s = useImport();
@@ -21,21 +13,21 @@ export function Stepper() {
   const missing = unmappedRequired(meta.fields, s.mappings).length;
 
   const notes: (string | null)[] = [
-    s.raw.length ? `${fmt(s.raw.length)} rows` : "No file yet",
+    s.raw.length ? `${fmt(s.raw.length)} rows` : null,
     s.raw.length
       ? missing
-        ? `${missing} required unmapped`
-        : `${s.mappings.filter((m) => m.source || m.sources?.length || m.transform === "constant").length}/${meta.fields.length} fields mapped`
+        ? `${missing} required left`
+        : `${s.mappings.filter((m) => m.source || m.sources?.length || m.transform === "constant").length}/${meta.fields.length} mapped`
       : null,
-    s.rows.length ? (idx.errorCount ? `${nRows(idx.errorRows.size)} with errors` : "No blocking errors") : null,
-    s.dryRun ? (isStale(s) ? "Data changed, re-run" : `${nRows(s.dryRun.counts.error)} failed`) : null,
-    s.commit ? `${fmt(s.commit.counts.created + s.commit.counts.updated)} written` : null,
+    s.rows.length ? (idx.errorCount ? `${nRows(idx.errorRows.size)} to fix` : "All good") : null,
+    s.dryRun ? (isStale(s) ? "Needs re-run" : s.dryRun.counts.error ? `${nRows(s.dryRun.counts.error)} failed` : "Passed") : null,
+    s.commit ? `${fmt(s.commit.counts.created + s.commit.counts.updated)} saved` : null,
   ];
   const warn = [false, missing > 0, idx.errorCount > 0, isStale(s) || (s.dryRun?.counts.error ?? 0) > 0, false];
 
   return (
     <nav aria-label="Import steps" className="border-b border-line bg-surface">
-      <ol className="mx-auto flex max-w-[1400px] overflow-x-auto px-4">
+      <ol className="mx-auto flex max-w-[1400px] overflow-x-auto px-6">
         {STEPS.map((label, i) => {
           const active = s.step === i;
           const done = i < s.step || (i === 4 && !!s.commit);
@@ -81,10 +73,6 @@ export function Stepper() {
           );
         })}
       </ol>
-      <p className="mx-auto flex max-w-[1400px] items-start gap-2 border-t border-line px-4 py-2 text-xs text-muted">
-        <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
-        <span><span className="font-medium text-fg">What to do here: </span>{HELP[s.step]}</span>
-      </p>
     </nav>
   );
 }

@@ -13,15 +13,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg hover:bg-accent/90",
+  primary: "bg-accent text-accent-fg shadow-sm shadow-accent/20 hover:bg-accent/90",
   secondary: "bg-surface text-fg border border-line hover:bg-surface-2 shadow-sm",
   ghost: "text-muted hover:text-fg hover:bg-surface-2",
   danger: "bg-danger text-white hover:bg-danger/90 shadow-sm",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-7 px-2.5 text-xs gap-1.5",
-  md: "h-8 px-3 text-[13px] gap-2",
+  sm: "h-8 px-3 text-xs gap-1.5",
+  md: "h-9 px-4 text-[13px] gap-2",
 };
 
 export function buttonClass(variant: Variant = "secondary", size: Size = "md", className?: string) {

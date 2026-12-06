@@ -26,10 +26,10 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={clsx(
-        "flex h-10 items-center gap-3 border-l-2 px-3 text-sm transition-colors focus-ring [&_svg]:size-[18px]",
+        "flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-ring [&_svg]:size-4",
         active
-          ? "border-accent bg-sidebar-2 font-medium text-white"
-          : "border-transparent text-white/75 hover:bg-sidebar-2/60 hover:text-white",
+          ? "bg-white/10 font-medium text-white"
+          : "text-white/65 hover:bg-white/5 hover:text-white",
       )}
     >
       {children}
@@ -48,34 +48,34 @@ export function Sidebar() {
   );
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-sidebar text-white md:flex">
-      <Link href="/" className="flex items-center gap-3 px-6 py-7 focus-ring">
-        <span className="grid size-10 shrink-0 place-items-center bg-accent text-accent-fg">
-          <Activity className="size-5" />
+      <Link href="/" className="flex items-center gap-3 px-5 py-6 focus-ring">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg shadow-lg shadow-accent/30">
+          <Activity className="size-[18px]" />
         </span>
         <span className="min-w-0">
-          <span className="block text-lg font-bold leading-tight tracking-tight">Autoworx</span>
-          <span className="block text-[10px] font-medium uppercase tracking-[0.25em] text-white/60">Migration engine</span>
+          <span className="block text-base font-semibold leading-tight tracking-tight">Autoworx</span>
+          <span className="block text-xs text-white/50">Data migrator</span>
         </span>
       </Link>
-      <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-2 pb-4">
+      <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         <div className="space-y-0.5">
           <NavLink href="/" active={path === "/"}>
-            <LayoutGrid /> Dashboard
+            <LayoutGrid /> Home
           </NavLink>
           <NavLink href="/bulk" active={path === "/bulk"}>
-            <Layers /> Bulk import (sheet / files)
+            <Layers /> Bulk import
           </NavLink>
           <NavLink href="/runs" active={path.startsWith("/runs")}>
-            <History /> Run history
+            <History /> History
           </NavLink>
           <NavLink href="/guide" active={path === "/guide"}>
-            <BookOpen /> Guide &amp; AI help
+            <BookOpen /> Guide
           </NavLink>
         </div>
         <div>
-          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Import, in order</p>
+          <p className="px-3 pb-2 text-[11px] font-medium text-white/40">One at a time</p>
           <ol className="relative space-y-0.5">
-            <span aria-hidden className="absolute bottom-4 left-[22px] top-4 w-px bg-white/15" />
+            <span aria-hidden className="absolute bottom-4 left-[20.5px] top-4 w-px bg-white/10" />
             {entities.map((e) => {
               const active = path === `/import/${e.key}`;
               return (
@@ -83,7 +83,7 @@ export function Sidebar() {
                   <NavLink href={`/import/${e.key}`} active={active}>
                     <span
                       className={clsx(
-                        "relative z-10 grid size-[18px] place-items-center rounded-full border font-mono text-[10px] tnum",
+                        "relative z-10 grid size-[18px] place-items-center rounded-full border text-[10px] font-medium tnum",
                         active
                           ? "border-accent bg-accent text-accent-fg"
                           : done.has(e.key)

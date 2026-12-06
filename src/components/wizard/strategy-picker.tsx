@@ -4,9 +4,9 @@ import clsx from "clsx";
 import type { DuplicateStrategy } from "@/lib/types";
 
 const OPTIONS: { value: DuplicateStrategy; title: string; body: string }[] = [
-  { value: "skip", title: "Skip existing", body: "Matching records stay untouched and are linked for later imports. Safest choice." },
-  { value: "update", title: "Update existing", body: "Fills mapped, non-empty fields on the matching record. Old values are saved for rollback." },
-  { value: "create", title: "Always create", body: "Inserts every row as a new record, even when a match exists. Can create duplicates." },
+  { value: "skip", title: "Keep existing", body: "Leave them as they are. Recommended." },
+  { value: "update", title: "Update existing", body: "Fill in their empty or changed fields." },
+  { value: "create", title: "Add anyway", body: "Create a new record. May cause duplicates." },
 ];
 
 export function StrategyPicker({
@@ -22,13 +22,13 @@ export function StrategyPicker({
 }) {
   return (
     <fieldset disabled={disabled} className="space-y-2">
-      <legend className="mb-2 text-xs text-muted">When a row matches an existing record ({matchHint})</legend>
+      <legend className="mb-2 text-[13px] font-medium" title={`Matched by: ${matchHint}`}>If a record already exists</legend>
       <div className="grid gap-2 sm:grid-cols-3">
         {OPTIONS.map((o) => (
           <label
             key={o.value}
             className={clsx(
-              "cursor-pointer rounded-md border p-3 transition-colors focus-within:ring-2 focus-within:ring-accent/60",
+              "cursor-pointer rounded-lg border p-3 transition-colors focus-within:ring-2 focus-within:ring-accent/60",
               value === o.value ? "border-accent bg-accent/5" : "border-line hover:border-line-strong",
               disabled && "cursor-not-allowed opacity-60",
             )}

@@ -93,7 +93,7 @@ export const useBulk = create<BulkState>()((set, get) => ({
   runs: {},
   imported: [],
   runCompany: null,
-  messages: [{ role: "migrator", text: "Paste a Google Sheets link or drop CSV / Excel files. I will sort the tabs into clients, vehicles, services, labor, invoices and estimates, link them together, and import them in dependency order. Records already in the database are matched and skipped, so only new ones are added." }],
+  messages: [{ role: "migrator", text: "" }],
   busy: false,
 
   say(text, role = "migrator", tone) {
@@ -105,14 +105,8 @@ export const useBulk = create<BulkState>()((set, get) => ({
     const all = [...get().tabs.filter((t) => !names.has(t.name)), ...tabs];
     const steps = replan(all, get().overrides);
     set({ tabs: all, steps, runs: {}, source: get().source ? `${get().source} + ${source}` : source });
-    const used = steps.filter((s) => s.entity);
-    const lines = used.map((s) => `• ${s.tab} → ${metaOf(s.entity!).label}: ${s.rows.length.toLocaleString()} rows${s.child ? ` (with line items from "${s.child}")` : ""}`);
-    const skipped = steps.filter((s) => !s.entity).map((s) => s.tab);
-    get().say(
-      `Read ${tabs.length} tab(s) from ${source}. Import plan, in dependency order:\n${lines.join("\n")}` +
-        (skipped.length ? `\nNot imported: ${skipped.join(", ")}.` : "") +
-        "\nReview the plan below, then run the dry run. Nothing is saved until you approve.",
-    );
+    const used = steps.filter((s) => s.entity).length;
+    get().say(`Loaded ${source}: ${used} of ${steps.length} tab${steps.length === 1 ? "" : "s"} will be imported. Check the list below, then click Test run.`);
   },
 
   setEntity(id, entity) {
@@ -138,13 +132,13 @@ export const useBulk = create<BulkState>()((set, get) => ({
     set({ busy: true, runCompany: companyId, runs: Object.fromEntries(steps.map((s) => [s.id, idle()])) });
     const put = (id: string, p: Partial<StepRun>) => set((s) => ({ runs: { ...s.runs, [id]: { ...s.runs[id], ...p } } }));
     const pending = new Set(steps.map((s) => s.entity!).filter((e) => !get().imported.includes(e)));
-    get().say(mode === "dry" ? `Starting dry run for company #${companyId} (nothing is saved)…` : `Importing into company #${companyId}, in dependency order…`);
+    get().say(mode === "dry" ? "Testing… nothing is saved." : "Importing…");
 
     for (const step of steps) {
       const entity = step.entity!;
       const blockers = metaOf(entity).dependsOn.filter((d) => pending.has(d) && d !== entity);
       if (mode === "dry" && blockers.length) {
-        put(step.id, { phase: "waiting", message: `Needs ${blockers.join(", ")} imported first; dry-run it after that import.` });
+        put(step.id, { phase: "waiting", message: `Checked during import (needs ${blockers.join(", ")})` });
         continue;
       }
       const rows = rowsOf(step);
@@ -164,16 +158,8 @@ export const useBulk = create<BulkState>()((set, get) => ({
       } catch (e) {
         fatal = (e as Error).message;
       }
-      const r = get().runs[step.id];
       put(step.id, { phase: fatal ? "failed" : mode === "dry" ? "checked" : "imported", results, message: fatal });
-      const c = r.counts;
-      get().say(
-        fatal
-          ? `${step.tab}: stopped — ${fatal}`
-          : `${step.tab}: ${c?.created ?? 0} ${mode === "dry" ? "would be added" : "added"}, ${c?.skipped ?? 0} already in AutoWorx (matched, skipped), ${c?.error ?? 0} with errors.`,
-        "migrator",
-        fatal ? "danger" : c?.error ? undefined : "success",
-      );
+      if (fatal) get().say(`${step.tab}: stopped. ${fatal}`, "migrator", "danger");
       if (fatal && mode === "commit") break;
       if (!fatal && mode === "commit" && !steps.some((s) => s.entity === entity && get().runs[s.id].phase !== "imported")) {
         pending.delete(entity);
@@ -181,17 +167,11 @@ export const useBulk = create<BulkState>()((set, get) => ({
       }
     }
     set({ busy: false });
-    if (mode === "dry") {
-      const rs = steps.map((s) => get().runs[s.id]);
-      const n = (k: keyof Counts) => rs.reduce((t, r) => t + (r.counts?.[k] ?? 0), 0);
-      get().say(
-        rs.some((r) => r.phase === "failed")
-          ? "Dry run finished with failures. Fix them and run the dry run again before migrating."
-          : `Dry run complete: ${n("created")} would be added, ${n("skipped")} already exist, ${n("error")} with errors. Nothing was saved. Review the results below, then click "Approve & migrate".`,
-        "migrator",
-        rs.some((r) => r.phase === "failed") ? "danger" : undefined,
-      );
-    }
+    const rs = steps.map((s) => get().runs[s.id]);
+    const n = (k: keyof Counts) => rs.reduce((t, r) => t + (r.counts?.[k] ?? 0), 0);
+    if (rs.some((r) => r.phase === "failed")) get().say(mode === "dry" ? "Test run hit a problem. Fix it and test again." : "Import stopped. See the list below.", "migrator", "danger");
+    else if (mode === "dry") get().say(`Test passed: ${n("created")} new, ${n("skipped")} already exist, ${n("error")} with errors. Nothing was saved. Click Import when ready.`, "migrator", n("error") ? undefined : "success");
+    else get().say(`Done: ${n("created")} added, ${n("skipped")} already existed, ${n("error")} failed.`, "migrator", n("error") ? undefined : "success");
   },
 
   syncFixes() {

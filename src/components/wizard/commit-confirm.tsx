@@ -8,13 +8,13 @@ import { Input } from "@/components/ui/input";
 import { DbTargetContext, fmt } from "./derive";
 
 const STRATEGY: Record<DuplicateStrategy, string> = {
-  skip: "Skip existing records",
-  update: "Update existing records",
-  create: "Always create new records",
+  skip: "Keep existing",
+  update: "Update existing",
+  create: "Add anyway",
 };
 const POLICY: Record<ErrorPolicy, string> = {
-  "skip-bad-rows": "Skip bad rows and continue",
-  stop: "Stop at the first error",
+  "skip-bad-rows": "Skip and continue",
+  stop: "Stop",
 };
 
 export function CommitConfirm({
@@ -49,9 +49,9 @@ export function CommitConfirm({
     ["Company", <strong key="c" className="text-fg">{company}</strong>],
     ["Database", db ?? <span key="d" className="text-faint">see top bar</span>],
     ["Entity", entityLabel],
-    ["Rows to write", <span key="r" className="font-mono tnum">{fmt(rows)}{dropped > 0 && <span className="text-warning"> ({fmt(dropped)} with errors left out)</span>}</span>],
-    ["Duplicates", STRATEGY[strategy]],
-    ["On error", POLICY[policy]],
+    ["Rows", <span key="r" className="tnum">{fmt(rows)}{dropped > 0 && <span className="text-warning"> ({fmt(dropped)} skipped)</span>}</span>],
+    ["Existing records", STRATEGY[strategy]],
+    ["If a row fails", POLICY[policy]],
   ];
 
   return (
@@ -61,7 +61,7 @@ export function CommitConfirm({
         setTyped("");
         onClose();
       }}
-      title={`Write ${fmt(rows)} ${entityLabel.toLowerCase()} to the database?`}
+      title={`Import ${fmt(rows)} ${entityLabel.toLowerCase()}?`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
@@ -80,7 +80,7 @@ export function CommitConfirm({
         ))}
       </dl>
       <p className="mt-3 text-xs leading-5 text-muted">
-        Each batch commits on its own. Every created or changed record is journaled, so the whole run can be rolled back from its run page.
+        You can undo this import later from History.
       </p>
       {!local && <label className="mt-3 block space-y-1">
         <span className="text-xs">

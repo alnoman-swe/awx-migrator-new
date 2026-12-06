@@ -40,23 +40,23 @@ export function CommitSummary({
         description={
           fatal ??
           (cancelled
-            ? "Batches that finished before you cancelled are saved. Open the run history to review or roll them back."
-            : "Every write is journaled. If something looks wrong, roll the run back from its run page.")
+            ? "Rows saved before you cancelled are kept. You can undo them from the run page."
+            : "Something look wrong? You can undo this from the run page.")
         }
       />
       <CardBody className="grid grid-cols-2 gap-4 border-b border-line sm:grid-cols-4">
-        <Stat label="Created" value={fmt(counts.created)} tone="success" />
+        <Stat label="Added" value={fmt(counts.created)} tone="success" />
         <Stat label="Updated" value={fmt(counts.updated)} tone="info" />
-        <Stat label="Skipped" value={fmt(counts.skipped)} />
-        <Stat label="Errors" value={fmt(counts.error)} tone={counts.error ? "danger" : "neutral"} />
+        <Stat label="Already existed" value={fmt(counts.skipped)} />
+        <Stat label="Failed" value={fmt(counts.error)} tone={counts.error ? "danger" : "neutral"} />
       </CardBody>
       <CardBody className="flex flex-wrap items-center gap-2">
         <Link href={runId ? `/runs/${runId}` : "/runs"} className={buttonClass("secondary", "md")}>
-          <History /> {runId ? "Open run and rollback" : "Run history"}
+          <History /> {runId ? "View run" : "History"}
         </Link>
         {next && (
           <Link href={`/import/${next.key}`} className={buttonClass("primary", "md")}>
-            Import {next.label.toLowerCase()} next <ArrowRight />
+            Next: {next.label} <ArrowRight />
           </Link>
         )}
       </CardBody>

@@ -7,7 +7,7 @@ export default function BulkPage() {
     <div className="mx-auto max-w-7xl px-6 py-8">
       <PageHeader
         title="Bulk import"
-        description="Paste a Google Sheets link or drop several CSV / Excel files. Every tab is detected, linked and imported in dependency order; existing records are matched, not duplicated."
+        description="Drop one workbook (or several files) and import everything in one go. Existing records are matched, never duplicated."
       />
       <BulkImport dbTarget={<DbTarget />} />
     </div>

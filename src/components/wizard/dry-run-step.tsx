@@ -35,14 +35,14 @@ export function DryRunStep() {
     const body: DryRunBody = { entity: s.entity, companyId, strategy: s.strategy, rows };
     const res = await start(body, rows.length);
     if (res.fatal) {
-      toast({ title: "Dry run failed", description: res.fatal, tone: "danger" });
+      toast({ title: "Test run failed", description: res.fatal, tone: "danger" });
       return;
     }
     if (res.cancelled) return;
     s.patch({ dryRun: { results: res.results, counts: res.counts, version, companyId } });
     toast({
-      title: res.counts.error ? `Dry run found ${nRows(res.counts.error)} with problems` : "Dry run passed",
-      description: "The database was not changed.",
+      title: res.counts.error ? `${nRows(res.counts.error)} would fail` : "Test run passed",
+      description: "Nothing was saved.",
       tone: res.counts.error ? "warning" : "success",
     });
   }
@@ -56,21 +56,21 @@ export function DryRunStep() {
 
   const result = state.running ? null : s.dryRun;
   const blocked =
-    companyId === null ? "Pick a target company in the top bar" : !s.dryRun ? "Run a dry run first" : stale ? "Data or settings changed since the dry run. Run it again." : null;
+    companyId === null ? "Pick a company at the top" : !s.dryRun ? "Waiting for the test run" : stale ? "Something changed. Run the test again." : null;
 
   return (
     <>
       <div className="mx-auto w-full max-w-[1100px] flex-1 space-y-4 p-4">
         <Card>
           <CardHeader
-            title="Dry run"
-            description="Runs the real import inside a transaction, then rolls it back. Nothing is saved."
+            title="Test run"
+            description="We try the import, then undo it. Nothing is saved."
             actions={
               state.running ? (
                 <Button size="sm" variant="ghost" onClick={cancel}>Cancel</Button>
               ) : (
                 <Button variant="primary" icon={s.dryRun ? <RefreshCw /> : <FlaskConical />} disabled={companyId === null || !rows.length} onClick={run}>
-                  {s.dryRun ? "Run dry run again" : `Dry run ${fmt(rows.length)} rows`}
+                  {s.dryRun ? "Run again" : `Test ${fmt(rows.length)} rows`}
                 </Button>
               )
             }
@@ -84,14 +84,14 @@ export function DryRunStep() {
             />
             {idx.errorRows.size > 0 && (
               <p className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning">
-                {nRows(idx.errorRows.size)} {idx.errorRows.size === 1 ? "fails" : "fail"} validation and will be reported as errors. Fix them in Review, or exclude them.
+                {nRows(idx.errorRows.size)} still {idx.errorRows.size === 1 ? "has" : "have"} errors. Fix or skip {idx.errorRows.size === 1 ? "it" : "them"} in Review.
               </p>
             )}
             {state.running && (
               <div className="space-y-1.5">
-                <Progress value={state.done} max={state.total || rows.length} label="Dry run progress" />
+                <Progress value={state.done} max={state.total || rows.length} label="Test run progress" />
                 <p className="text-xs text-muted tnum">
-                  Checked {fmt(state.done)} of {fmt(state.total || rows.length)} rows, {fmt(state.counts.error)} problems so far
+                  {fmt(state.done)} of {fmt(state.total || rows.length)} rows checked
                 </p>
               </div>
             )}
@@ -101,14 +101,14 @@ export function DryRunStep() {
         {result && (
           <Card>
             <CardHeader
-              title={stale ? "Last dry run (out of date)" : "Dry run result"}
-              description={stale ? "You changed data or the duplicate strategy since this ran." : result.counts.error ? "Fix the rows below, then run again." : "Every row can be imported."}
+              title={stale ? "Result (out of date)" : result.counts.error ? "Some rows would fail" : "Everything looks good"}
+              description={stale ? "You changed something since this ran." : result.counts.error ? "Click a row to fix it, or continue and they'll be skipped." : "Every row can be imported."}
             />
             <CardBody className="grid grid-cols-2 gap-4 border-b border-line sm:grid-cols-4">
-              <Stat label="Would create" value={fmt(result.counts.created)} tone="success" />
-              <Stat label="Would update" value={fmt(result.counts.updated)} tone="info" />
-              <Stat label="Would skip" value={fmt(result.counts.skipped)} />
-              <Stat label="Errors" value={fmt(result.counts.error)} tone={result.counts.error ? "danger" : "neutral"} />
+              <Stat label="New" value={fmt(result.counts.created)} tone="success" />
+              <Stat label="Updated" value={fmt(result.counts.updated)} tone="info" />
+              <Stat label="Already exist" value={fmt(result.counts.skipped)} />
+              <Stat label="Would fail" value={fmt(result.counts.error)} tone={result.counts.error ? "danger" : "neutral"} />
             </CardBody>
             <ResultsTable
               results={result.results}
@@ -121,7 +121,7 @@ export function DryRunStep() {
           </Card>
         )}
       </div>
-      <StepFooter onBack={() => s.setStep(2)} onNext={() => s.setStep(4)} nextLabel="Continue to commit" blocked={blocked} />
+      <StepFooter onBack={() => s.setStep(2)} onNext={() => s.setStep(4)} nextLabel="Next: import" blocked={blocked} />
     </>
   );
 }
