@@ -285,7 +285,7 @@ def instructions(wb, metas, tiers):
 
     band(None, 11, height=10)
     band("Autoworx data migration workbook", 20, height=34)
-    band("Fill one tab per kind of record, then drop the whole file on the migrator's Bulk import page.", 11, bold=False, color="C9CCE8", height=22)
+    band("Fill one tab per kind of record in the format AutoWorx accepts, then drop the whole file on the migrator's Bulk import page.", 11, bold=False, color="C9CCE8", height=22)
     band(None, 11, height=10)
 
     heading("Before you start")
@@ -297,7 +297,7 @@ def instructions(wb, metas, tiers):
     steps = [
         ("Keep the layout", "Keep the tab names and header row exactly as they are. Don't add rows above the headers. Extra columns of your own are ignored."),
         ("One record per row", "Leave empty any tab you are not migrating."),
-        ("Legacy ID", "The record's id in the old system (amber header). Fill it on every row, unique per record. Other tabs use it to link records."),
+        ("Legacy ID", "The record's id in your current data (amber header). Fill it on every row, unique per record. Other tabs use it to link records."),
         ("Linking", "Vehicles › Client legacy ID = Clients › Legacy ID. Invoices › Vehicle legacy ID = Vehicles › Legacy ID. Payments › Invoice number = Invoices › Invoice number. The dropdowns offer the ids you already entered."),
         ("Invoices", "ONE ROW PER LINE ITEM. Repeat the invoice number (and client / vehicle) on each line; dates, status, tax and totals are read from the invoice's first row."),
         ("Formats", "Dates as YYYY-MM-DD. Money as plain numbers (120 or 120.50). Phones in any format; they are stored as digits."),
@@ -313,7 +313,7 @@ def instructions(wb, metas, tiers):
 
     heading("Header colours")
     for fill, color, label, text in [
-        (FILL_KEY, WHITE, "Legacy ID", "The record's id in the old system. Fill on every row."),
+        (FILL_KEY, WHITE, "Legacy ID", "The record's id in your current data. Fill on every row."),
         (FILL_REQ, WHITE, "Required *", "The row is rejected without it."),
         (FILL_OPT, INK, "Optional", "Fill it when you have it."),
     ]:

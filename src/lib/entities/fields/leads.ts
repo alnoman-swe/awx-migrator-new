@@ -10,7 +10,7 @@ export const leadsInfo = {
 };
 
 export const leadsFields: FieldDef[] = [
-  { key: "legacyId", label: "Legacy ID", type: "string", description: "Lead id in the old system.", aliases: ["id", "lead id", "leadid", "lead #", "opportunity id"] },
+  { key: "legacyId", label: "Legacy ID", type: "string", description: "Lead id in your current data.", aliases: ["id", "lead id", "leadid", "lead #", "opportunity id"] },
   {
     key: "clientName",
     label: "Client name",

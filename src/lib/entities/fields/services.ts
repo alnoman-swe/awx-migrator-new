@@ -14,7 +14,7 @@ export const servicesFields: FieldDef[] = [
     key: "legacyId",
     label: "Legacy ID",
     type: "string",
-    description: "Service id in the old system; used to link invoice lines.",
+    description: "Service id in your current data; used to link invoice lines.",
     aliases: ["id", "service id", "serviceid", "canned service id", "job id", "item id", "code", "service code"],
   },
   {

@@ -14,7 +14,7 @@ export const clientsFields: FieldDef[] = [
     key: "legacyId",
     label: "Legacy ID",
     type: "string",
-    description: "Customer id in the old system; used to link vehicles, invoices and leads.",
+    description: "Customer id in your current data; used to link vehicles, invoices and leads.",
     aliases: ["id", "customer id", "customerid", "client id", "clientid", "customer #", "customer number", "cust id", "cust #", "account number", "account #"],
   },
   {

@@ -12,7 +12,7 @@ export const paymentsInfo = {
 };
 
 export const paymentsFields: FieldDef[] = [
-  { key: "legacyId", label: "Payment ID", type: "string", description: "Payment id in the old system (optional; improves duplicate detection).", aliases: ["payment id", "payment number", "payment #", "transaction id", "receipt number", "receipt #", "txn id", "reference"] },
+  { key: "legacyId", label: "Payment ID", type: "string", description: "Payment id in your current data (optional; improves duplicate detection).", aliases: ["payment id", "payment number", "payment #", "transaction id", "receipt number", "receipt #", "txn id", "reference"] },
   { key: "invoiceRef", label: "Invoice number", type: "string", required: true, description: "Legacy invoice number this payment belongs to.", aliases: ["invoice number", "invoice #", "invoice no", "invoice id", "invoice", "ro number", "ro #", "ro", "repair order", "order number", "applied to", "doc number"], example: "100245" },
   { key: "date", label: "Date", type: "date", description: "Payment date. Default: the invoice date.", aliases: ["payment date", "date paid", "paid date", "paid on", "received date", "transaction date", "txn date", "posted date", "created at"] },
   { key: "amount", label: "Amount", type: "decimal", required: true, maxValue: MONEY_MAX, description: "Amount paid (greater than 0).", aliases: ["amount", "payment amount", "amount paid", "paid", "total", "paid amount", "payment total", "received"], example: "250.00" },

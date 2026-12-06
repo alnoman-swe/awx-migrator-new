@@ -16,7 +16,7 @@ export const materialsFields: FieldDef[] = [
     key: "legacyId",
     label: "Legacy ID",
     type: "string",
-    description: "Material id in the old system.",
+    description: "Material id in your current data.",
     aliases: ["id", "material id", "part id", "partid", "item id", "sku", "part number", "part #", "part no"],
   },
   {

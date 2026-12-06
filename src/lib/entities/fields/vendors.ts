@@ -14,7 +14,7 @@ export const vendorsFields: FieldDef[] = [
     key: "legacyId",
     label: "Legacy ID",
     type: "string",
-    description: "Vendor id in the old system.",
+    description: "Vendor id in your current data.",
     aliases: ["id", "vendor id", "vendorid", "supplier id", "vendor #", "vendor number"],
   },
   {

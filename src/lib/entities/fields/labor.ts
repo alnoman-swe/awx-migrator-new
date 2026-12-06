@@ -16,7 +16,7 @@ export const laborFields: FieldDef[] = [
     key: "legacyId",
     label: "Legacy ID",
     type: "string",
-    description: "Labor id in the old system.",
+    description: "Labor id in your current data.",
     aliases: ["id", "labor id", "laborid", "labour id", "labor code", "op code", "operation code", "code"],
   },
   {
