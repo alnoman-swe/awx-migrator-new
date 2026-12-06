@@ -5,7 +5,7 @@ const HAS_TAX_LABOR = "taxLabor" in Prisma.InvoiceScalarFieldEnum;
 import { groupRows } from "@/lib/engine/batches";
 import { RowError, type EntityDef, type ImportContext, type IndexedRow, type RowResult } from "@/lib/types";
 import { invoicesFields, invoicesInfo, invoicesValidateRow, normalizeInvoiceType } from "./fields/invoices";
-import { assertMoney, cellDate, computeMoney, findExistingInvoice, newInvoiceId, noonUtc, placeInvoice } from "./invoice-header";
+import { assertMoney, cellDate, computeMoney, findExistingInvoice, legacyTag, newInvoiceId, noonUtc, placeInvoice } from "./invoice-header";
 import { cents, createItems, parseLine, type InvoiceLine } from "./invoice-items";
 import { findOrCreateStatus } from "./lookups";
 import { findClientId, resolveClientOptional, resolveVehicle } from "./resolve";
@@ -22,21 +22,23 @@ async function parties(ctx: ImportContext, { data: d, index }: IndexedRow) {
   const field = ["clientRef", "clientEmail", "clientPhone", "clientName"].find((k) => cellStr(d, k)) ?? "clientRef";
   let clientId = await findClientId(ctx, ref);
   const vehicleId = await resolveVehicle(ctx, { legacyId: cellStr(d, "vehicleRef"), vin: cellStr(d, "vin"), clientId }, index, cellStr(d, "vehicleRef") ? "vehicleRef" : "vin");
-  if (!clientId && vehicleId) {
+  let note: string | undefined;
+  if (vehicleId) {
     const v = await ctx.tx.vehicle.findFirst({ where: { id: vehicleId, companyId: ctx.companyId }, select: { clientId: true } });
-    clientId = v?.clientId ?? null;
+    if (!clientId) clientId = v?.clientId ?? null;
+    else if (v?.clientId && v.clientId !== clientId) note = `Vehicle #${vehicleId} now belongs to client #${v.clientId}; linked to this invoice's client #${clientId} as in the source`;
   }
   // Client given but found neither directly nor via the vehicle: fail with the clear message.
   if (!clientId) await resolveClientOptional(ctx, ref, index, field);
   const touched = [...Object.values(ref), cellStr(d, "vehicleRef"), cellStr(d, "vin")].some(Boolean);
-  return { clientId, vehicleId, touched };
+  return { clientId, vehicleId, touched, note };
 }
 
 async function createInvoice(ctx: ImportContext, head: IndexedRow, lines: InvoiceLine[], legacy: string) {
   const { data: d, index } = head;
   const money = computeMoney(head, lines);
   const place = await placeInvoice(ctx, typeOf(head), cellStr(d, "column"), index);
-  const { clientId, vehicleId } = await parties(ctx, head);
+  const { clientId, vehicleId, note } = await parties(ctx, head);
   const ymd = cellDate(d, "date", index);
   const createdAt = ymd ? noonUtc(ymd) : new Date();
   const id = await newInvoiceId(ctx, legacy);
@@ -67,7 +69,7 @@ async function createInvoice(ctx: ImportContext, head: IndexedRow, lines: Invoic
       due: money.due,
       profit: money.profit,
       dueDate: cellDate(d, "dueDate", index),
-      internalNotes: id === legacy ? notes : [notes, `Imported from legacy invoice #${legacy}`].filter(Boolean).join("\n"),
+      internalNotes: id === legacy ? notes : [notes, legacyTag(legacy)].filter(Boolean).join("\n"),
       customerNotes: cellStr(d, "customerNotes"),
       terms: cellStr(d, "terms"),
       policy: cellStr(d, "policy"),
@@ -83,7 +85,7 @@ async function createInvoice(ctx: ImportContext, head: IndexedRow, lines: Invoic
     });
     ctx.journal.created("InvoiceDiscount", disc.id);
   }
-  return { id, warning: money.warning };
+  return { id, warning: [money.warning, note].filter(Boolean).join("; ") || undefined };
 }
 
 async function headerPatch(ctx: ImportContext, head: IndexedRow, current: Record<string, unknown>) {

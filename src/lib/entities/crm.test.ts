@@ -163,3 +163,17 @@ test("lead with unknown clientRef falls back to email", async () => {
     assert.equal(lead.clientId, client.id);
   });
 });
+
+test("client without email/phone is matched by name on re-import, not duplicated", async () => {
+  await inTx(async (mk, tx) => {
+    const name = `Dealer${u}`;
+    const [a] = await clientsEntity.importBatch(mk("skip"), rows({ firstName: name, lastName: "Motors" }));
+    const [b] = await clientsEntity.importBatch(mk("skip"), rows({ firstName: name, lastName: "Motors" }));
+    assert.equal(a.status, "created");
+    assert.equal(b.status, "skipped");
+    assert.equal(b.id, a.id);
+    assert.equal(await tx.client.count({ where: { companyId: 1, firstName: name } }), 1);
+    const [c] = await clientsEntity.importBatch(mk("skip"), rows({ firstName: name, lastName: "Motors", email: `d${u}@x.io` }));
+    assert.equal(c.status, "created", "with an email, a different email means a different client");
+  });
+});

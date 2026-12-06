@@ -96,8 +96,16 @@ export async function findExistingInvoice(ctx: ImportContext, legacy: string): P
     const found = await ctx.tx.invoice.findFirst({ where: { id, companyId: ctx.companyId }, select: { id: true } });
     if (found) return found.id;
   }
-  return null;
+  // The id map lives on local disk and is lost on redeploy; the legacy tag written into the notes survives.
+  const tagged = await ctx.tx.invoice.findFirst({
+    where: { companyId: ctx.companyId, internalNotes: { endsWith: legacyTag(legacy) } },
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return tagged?.id ?? null;
 }
+
+export const legacyTag = (legacy: string) => `Imported from legacy invoice #${legacy}`;
 
 export interface Placement {
   columnId: number | null;

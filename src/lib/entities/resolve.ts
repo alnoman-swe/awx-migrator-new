@@ -89,26 +89,22 @@ export async function resolveVehicle(
   index: number,
   field: string,
 ): Promise<number | null> {
-  // A found vehicle must not belong to a different client than the row's own client.
-  const ensure = (v: { id: number; clientId: number | null }, by: string) => {
-    if (ref.clientId && v.clientId && v.clientId !== ref.clientId)
-      throw new RowError(index, `Vehicle ${by} belongs to client #${v.clientId}, not this row's client #${ref.clientId}`, field);
-    return v.id;
-  };
   const legacy = str(ref.legacyId);
   if (legacy) {
     const id = ctx.idMap.get("vehicles", legacy);
-    const v = id === undefined ? null : await ctx.tx.vehicle.findFirst({ where: { id: Number(id), companyId: ctx.companyId }, select: { id: true, clientId: true } });
-    if (v) return ensure(v, `legacy id ${legacy}`);
+    if (id !== undefined && (await ctx.tx.vehicle.findFirst({ where: { id: Number(id), companyId: ctx.companyId }, select: { id: true } }))) {
+      return Number(id);
+    }
   }
   const vin = str(ref.vin).toUpperCase();
   if (vin) {
+    // Company-wide, not per client: vehicles move between owners (dealer trades), and old invoices keep the old client.
     const v = await ctx.tx.vehicle.findFirst({
       where: { companyId: ctx.companyId, vin: { equals: vin, mode: "insensitive" } },
-      select: { id: true, clientId: true },
+      select: { id: true },
       orderBy: { id: "asc" },
     });
-    if (v) return ensure(v, `VIN ${vin}`);
+    if (v) return v.id;
   }
   if (!legacy && !vin) return null;
   throw new RowError(

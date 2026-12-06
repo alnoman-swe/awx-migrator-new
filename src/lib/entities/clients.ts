@@ -4,11 +4,12 @@ import { findOrCreateSource, findOrCreateTag } from "./lookups";
 import { cell, cellBool, cellDate, definedOnly, findClientId, normalizePhone, pick } from "./resolve";
 
 async function existingClient(ctx: ImportContext, row: IndexedRow) {
-  const id = await findClientId(ctx, {
-    legacyId: cell(row.data, "legacyId"),
-    email: cell(row.data, "email"),
-    phone: cell(row.data, "mobile"),
-  });
+  const d = row.data;
+  const email = cell(d, "email");
+  const phone = cell(d, "mobile");
+  // Without email/phone the name is the only key left; otherwise a re-import (or lost id map) duplicates every such client.
+  const name = email || phone ? null : [cell(d, "firstName") ?? cell(d, "customerCompany"), cell(d, "lastName")].filter(Boolean).join(" ");
+  const id = await findClientId(ctx, { legacyId: cell(d, "legacyId"), email, phone, name });
   if (id === null) return null;
   return ctx.tx.client.findFirst({ where: { id, companyId: ctx.companyId } });
 }

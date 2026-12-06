@@ -168,7 +168,7 @@ test("invoices + payments end to end", async () => {
   });
 });
 
-test("invoice relations: fall back through vehicle, reject client/vehicle mismatch", async () => {
+test("invoice relations: fall back through vehicle, link traded vehicles with a warning", async () => {
   await inTx(async (mk) => {
     const c = mk("skip");
     const t = Date.now();
@@ -180,9 +180,25 @@ test("invoice relations: fall back through vehicle, reject client/vehicle mismat
     const r = await invoicesEntity.importBatch(c, rows({ legacyId: `FB-${t}`, clientRef: "missing-legacy", vin, serviceName: "x" }));
     assert.equal((await c.tx.invoice.findUniqueOrThrow({ where: { id: String(r[0].id) } })).clientId, owner.id, "unknown client ref resolves via the vehicle's owner");
 
-    await assert.rejects(
-      invoicesEntity.importBatch(c, rows({ legacyId: `MM-${t}`, clientEmail: other.email, vin, serviceName: "x" })),
-      (e) => e instanceof RowError && /belongs to client/.test(e.message),
-    );
+    const [mm] = await invoicesEntity.importBatch(c, rows({ legacyId: `MM-${t}`, clientEmail: other.email, vin, serviceName: "x" }));
+    assert.equal(mm.status, "created", "a vehicle now owned by another client still links (dealer trade-ins)");
+    assert.match(mm.message ?? "", /now belongs to client/);
+    const mi = await c.tx.invoice.findUniqueOrThrow({ where: { id: String(mm.id) } });
+    assert.equal(mi.clientId, other.id);
+    assert.ok(mi.vehicleId);
+  });
+});
+
+test("re-import after a lost id map matches invoices by their legacy tag, not duplicating them", async () => {
+  await inTx(async (mk) => {
+    const c = mk("skip");
+    const legacy = `MTRX-INV-${Date.now()}`;
+    const [a] = await invoicesEntity.importBatch(c, rows({ legacyId: legacy, serviceName: "Paint" }));
+    const fresh = { ...mk("skip"), idMap: { get: () => undefined, set: () => undefined } };
+    const [b] = await invoicesEntity.importBatch(fresh, rows({ legacyId: legacy, serviceName: "Paint" }));
+    assert.equal(b.status, "skipped");
+    assert.equal(b.id, a.id);
+    const [p] = await invoicesEntity.importBatch(fresh, rows({ legacyId: legacy.slice(0, -1), serviceName: "Paint" }));
+    assert.equal(p.status, "created", "a prefix of another legacy number must not match");
   });
 });
